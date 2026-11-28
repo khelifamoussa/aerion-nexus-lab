@@ -33,6 +33,11 @@ export function OperationalManuscript(){
  const [active,setActive]=useState(0)
  const [saved,setSaved]=useState(true)
  const save=()=>{writeStore('manuscript',{id:uid('MS'),title:problem.title||'UAV Research Manuscript',body,updatedAt:new Date().toISOString(),evidenceIds:evidence.map(x=>x.id)});setSaved(true)}
+ const documentation=readStore('aerion.manualDocumentation.v1',{})
+ const evaluation=readStore('aerion.documentationEvaluation.v1',{})
+ const docReady=Array.from({length:4},(_,i)=>documentation.entries?.[i]?.decision==='approved').every(Boolean)
+ const [notice,setNotice]=useState('')
+ const importDocumentation=()=>{if(!docReady)return;const block=['# Imported research documentation — draft, not validated','Target journal: '+(documentation.journal||'Not selected'),'Original problem: '+documentation.source,...documentation.entries.slice(0,4).map((e,i)=>'## Reviewed document '+(i+1)+' (human-reviewed, not independently verified)\n\n'+e.raw)].join('\n\n');if(body.includes(block)){setNotice('Documentation already present.');return}setBody(old=>old+'\n\n'+block);setSaved(false);setNotice('Documentation appended to the manuscript. Review and save the draft.')}
  const words=body.trim()?body.trim().split(/\s+/).length:0
  const insertEvidence=id=>{setBody(x=>x+`
 
@@ -41,7 +46,7 @@ Evidence source: [${id}]
  return <section className="workspace manuscript-workspace operational-manuscript"><header className="workspace-head"><div><small>EDITABLE EVIDENCE-LINKED AUTHORING</small><h2>Operational Manuscript Studio</h2><p>Real editable content, persistent save and explicit evidence insertion.</p></div><div className="manuscript-actions"><span>{saved?'Saved':'Unsaved changes'} · {words} words</span><button className="secondary-action" onClick={save}><Save/>Save revision</button><button className="primary-action" onClick={()=>downloadArtifact('AERION-manuscript.md',body,'text/markdown')}><Download/>Export Markdown</button></div></header>
  <div className="manuscript-operational-layout"><aside className="outline-panel">{sections.map((x,i)=><button key={x} className={active===i?'active':''} onClick={()=>setActive(i)}><span>{String(i+1).padStart(2,'0')}</span><b>{x}</b><small>{body.includes(x.split(' ')[0])?'Present':'Review'}</small></button>)}</aside>
  <article className="live-document"><div className="document-ruler"/><textarea value={body} onChange={e=>{setBody(e.target.value);setSaved(false)}} spellCheck="true"/><footer>Editable research draft · equations and evidence require director verification</footer></article>
- <aside className="manuscript-evidence"><h3>Evidence links</h3>{evidence.map(x=><button key={x.id} onClick={()=>insertEvidence(x.id)}><Link2/><span><b>{x.id}</b><small>{x.sourceExperiment}</small></span></button>)}{!evidence.length&&<p>Register a simulation result before making quantitative claims.</p>}<div className="truth-guard"><ShieldAlert/><p>Simulation evidence cannot support real-flight, safety or field-performance claims.</p></div></aside></div></section>
+ <aside className="manuscript-evidence"><h3>Evidence links</h3><button disabled={!docReady} onClick={importDocumentation}><Link2/><span><b>Import four-agent documentation</b><small>{docReady?'Four human reviews completed':'Complete all four reviews first'}</small></span></button><p role="status">{notice}</p><p>{evaluation.id?'Documentation evaluation: '+evaluation.id+' — verify source records before claims.':'No documentation evaluation recorded.'}</p>{evidence.map(x=><button key={x.id} onClick={()=>insertEvidence(x.id)}><Link2/><span><b>{x.id}</b><small>{x.evidenceClass} · {x.sourceExperiment}</small></span></button>)}{!evidence.length&&<p>Register a source-backed evidence artifact before making quantitative claims.</p>}<div className="truth-guard"><ShieldAlert/><p>Simulation evidence cannot support real-flight, safety or field-performance claims.</p></div></aside></div></section>
 }
 
 export function CriticalReviewWorkspace(){
