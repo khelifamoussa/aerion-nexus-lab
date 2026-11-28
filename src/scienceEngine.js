@@ -51,6 +51,5 @@ export function downloadArtifact(name,content,type='application/json'){
 }
 
 export function resultToCsv(result){
-  return ['time_s,reference_m,position_m,velocity_mps,command_N,disturbance_N,error_m',...result.data.map(x=>[x.t,x.reference,x.position,x.velocity,x.command,x.disturbance,x.error].join(','))].join('
-')
+  return ['time_s,reference_m,position_m,velocity_mps,command_N,disturbance_N,error_m',...result.data.map(x=>[x.t,x.reference,x.position,x.velocity,x.command,x.disturbance,x.error].join(','))].join('\n')
 }
