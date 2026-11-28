@@ -4,10 +4,15 @@ import { Activity, Atom, BookOpen, Box, BrainCircuit, CircleGauge, Database, Fil
 import HangarScene from './HangarScene'
 import LoginPortal, { AccessIdentity } from './LoginPortal'
 import { authMode, clearSession, listenForAuthChanges, loadSecureSession, restoreSession } from './security/auth'
-import { EvidenceWorkspace, PublicationWorkspace } from './ResearchWorkspaces'\nimport OperationalSimulation from './OperationalSimulation'\nimport OperationalAgents from './OperationalAgents'\nimport OperationalEvidence from './OperationalEvidence'\nimport { CriticalReviewWorkspace, OperationalManuscript } from './OperationalPublication'
+import { EvidenceWorkspace, PublicationWorkspace } from './ResearchWorkspaces'
+import OperationalSimulation from './OperationalSimulation'
+import OperationalAgents from './OperationalAgents'
+import OperationalEvidence from './OperationalEvidence'
+import { CriticalReviewWorkspace, OperationalManuscript } from './OperationalPublication'
 import { AgentWorkspace, AlgorithmWorkspace, DigitalTwinWorkspace, ManuscriptWorkspace } from './AdvancedWorkspaces'
 import ProblemWorkspace from './ProblemWorkspace'
-import { agents, metrics, modules, stages } from './labData'\nimport { EntrySequence, LabTaskbar, LabWindowFrame } from './LabShell'
+import { agents, metrics, modules, stages } from './labData'
+import { EntrySequence, LabTaskbar, LabWindowFrame } from './LabShell'
 
 const nav=[['Mission Control',CircleGauge],['Problem Definition',FlaskConical],['Four Agents',BrainCircuit],['Digital Twin',Box],['Simulation',Activity],['Algorithms',Atom],['Evidence',Database],['Manuscript',FileText],['Critical Review',ShieldCheck],['Publication',BookOpen]]
 
@@ -37,7 +42,8 @@ function Workspace({view,onNavigate}){
   if(view==='Four Agents') return <OperationalAgents/>
   if(view==='Digital Twin') return <DigitalTwinWorkspace/>
   if(view==='Algorithms') return <AlgorithmWorkspace/>
-  if(view==='Manuscript') return <OperationalManuscript/>\n  if(view==='Critical Review') return <CriticalReviewWorkspace/>
+  if(view==='Manuscript') return <OperationalManuscript/>
+  if(view==='Critical Review') return <CriticalReviewWorkspace/>
   if(view==='Simulation') return <OperationalSimulation/>
   if(view==='Evidence') return <OperationalEvidence/>
   if(view==='Publication') return <PublicationWorkspace/>
@@ -53,7 +59,8 @@ export default function App(){
   const [running,setRunning]=useState(false)
   const [lang,setLang]=useState('EN')
   const [camera,setCamera]=useState('orbit')
-  const [time,setTime]=useState(0)\n  const [minimized,setMinimized]=useState(false)
+  const [time,setTime]=useState(0)
+  const [minimized,setMinimized]=useState(false)
   useEffect(()=>{if(!running)return;const t=setInterval(()=>setTime(x=>x>=100?0:x+1),120);return()=>clearInterval(t)},[running])
   useEffect(()=>{
     let active=true
@@ -65,7 +72,8 @@ export default function App(){
   async function logout(){ await clearSession(); setSession(null) }
   if(session===undefined) return <div className="secure-loading"><span className="mark"><i/></span><b>Establishing secure laboratory session…</b></div>
   if(!session) return <LoginPortal onAuthenticated={setSession}/>
-  return <div className="app immersive-lab" dir={lang==='AR'?'rtl':'ltr'}>\n    <EntrySequence/>
+  return <div className="app immersive-lab" dir={lang==='AR'?'rtl':'ltr'}>
+    <EntrySequence/>
     <header className="topbar"><a className="brand"><span className="mark"><i/></span><span><b>AERION NEXUS</b><small>Autonomous Flight · Intelligent Control · AI</small></span></a>
       <div className="lab-status"><i/> LAB ONLINE <b>EXP-024</b></div>
       <label className="search"><Search/><input placeholder="Search experiment, equation, evidence…"/></label>
