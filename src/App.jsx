@@ -7,7 +7,7 @@ import { authMode, clearSession, listenForAuthChanges, loadSecureSession, restor
 import { EvidenceWorkspace, PublicationWorkspace } from './ResearchWorkspaces'\nimport OperationalSimulation from './OperationalSimulation'\nimport OperationalAgents from './OperationalAgents'\nimport OperationalEvidence from './OperationalEvidence'\nimport { CriticalReviewWorkspace, OperationalManuscript } from './OperationalPublication'
 import { AgentWorkspace, AlgorithmWorkspace, DigitalTwinWorkspace, ManuscriptWorkspace } from './AdvancedWorkspaces'
 import ProblemWorkspace from './ProblemWorkspace'
-import { agents, metrics, modules, stages } from './labData'
+import { agents, metrics, modules, stages } from './labData'\nimport { EntrySequence, LabTaskbar, LabWindowFrame } from './LabShell'
 
 const nav=[['Mission Control',CircleGauge],['Problem Definition',FlaskConical],['Four Agents',BrainCircuit],['Digital Twin',Box],['Simulation',Activity],['Algorithms',Atom],['Evidence',Database],['Manuscript',FileText],['Critical Review',ShieldCheck],['Publication',BookOpen]]
 
@@ -53,7 +53,7 @@ export default function App(){
   const [running,setRunning]=useState(false)
   const [lang,setLang]=useState('EN')
   const [camera,setCamera]=useState('orbit')
-  const [time,setTime]=useState(0)
+  const [time,setTime]=useState(0)\n  const [minimized,setMinimized]=useState(false)
   useEffect(()=>{if(!running)return;const t=setInterval(()=>setTime(x=>x>=100?0:x+1),120);return()=>clearInterval(t)},[running])
   useEffect(()=>{
     let active=true
@@ -65,18 +65,18 @@ export default function App(){
   async function logout(){ await clearSession(); setSession(null) }
   if(session===undefined) return <div className="secure-loading"><span className="mark"><i/></span><b>Establishing secure laboratory session…</b></div>
   if(!session) return <LoginPortal onAuthenticated={setSession}/>
-  return <div className="app" dir={lang==='AR'?'rtl':'ltr'}>
+  return <div className="app immersive-lab" dir={lang==='AR'?'rtl':'ltr'}>\n    <EntrySequence/>
     <header className="topbar"><a className="brand"><span className="mark"><i/></span><span><b>AERION NEXUS</b><small>Autonomous Flight · Intelligent Control · AI</small></span></a>
       <div className="lab-status"><i/> LAB ONLINE <b>EXP-024</b></div>
       <label className="search"><Search/><input placeholder="Search experiment, equation, evidence…"/></label>
       <button className="language" onClick={()=>setLang(lang==='EN'?'AR':'EN')}><Languages/>{lang==='EN'?'العربية':'English'}</button><AccessIdentity session={session} onLogout={logout}/>
     </header>
-    <aside className="nav"><div className="nav-title">RESEARCH SPACES</div>{nav.map(([name,Icon])=><button key={name} onClick={()=>setView(name)} className={view===name?'active':''}><Icon/><span>{name}</span>{name==='Manuscript'&&<em>82%</em>}</button>)}<div className="system"><ShieldCheck/><span><b>System nominal</b><small>Evidence gates active</small></span></div></aside>
-    <main><AnimatePresence mode="wait">{mission?<motion.section key="mission" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="mission">
+    <aside className="nav"><div className="nav-title">RESEARCH SPACES</div>{nav.map(([name,Icon])=><button key={name} onClick={()=>{setView(name);setMinimized(false)}} className={view===name?'active':''}><Icon/><span>{name}</span>{name==='Manuscript'&&<em>82%</em>}</button>)}<div className="system"><ShieldCheck/><span><b>System nominal</b><small>Evidence gates active</small></span></div></aside>
+    <main className="lab-main"><div className="lab-slogan">FROM RESEARCH PROBLEM TO AUTONOMOUS INTELLIGENCE</div><AnimatePresence mode="wait">{mission?<motion.section key="mission" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="mission">
       <div className="title-row"><div><small>AUTONOMOUS RESEARCH HANGAR</small><h1>Research Mission Control</h1><p>Robust 3D UAV trajectory tracking under crosswind and model uncertainty.</p></div><div className="mission-actions"><button className="define-problem" onClick={()=>setView('Problem Definition')}><FlaskConical/> Define research problem</button><button className="run" onClick={()=>setRunning(!running)}>{running?<Pause/>:<Play/>}{running?'Pause experiment':'Run research cycle'}</button></div></div>
       <div className="hangar-layout"><section className="scene-shell"><div className="scene-top"><span><Sparkles/> DIGITAL TWIN · 6-DOF</span><b>Solar Farm Inspection Mission</b><div>{['orbit','top','follow'].map(x=><button key={x} className={camera===x?'active':''} onClick={()=>setCamera(x)}>{x}</button>)}</div></div>
         <div className="scene"><HangarScene running={running} cameraMode={camera}/><div className="hud left"><small>FLIGHT STATE</small><b>{running?'SIMULATING':'STANDBY'}</b><em>MODEL ANX-X4 · v3.0</em></div><div className="hud right"><Wind/><span><small>WIND VECTOR</small><b>6.2 m/s · 238°</b></span></div><div className="hud bottom"><span>T+ {time.toFixed(1)} s</span><i><b style={{width:time+'%'}}/></i><span>60 FPS</span></div></div>
       </section><AgentRail running={running}/></div><ResearchTimeline running={running}/><MetricWave running={running}/>
-    </motion.section>:<motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}}><Workspace view={view} onNavigate={setView}/></motion.div>}</AnimatePresence></main>
+    </motion.section>:<motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}}><LabWindowFrame title={view} minimized={minimized} onMinimize={()=>setMinimized(true)} onClose={()=>{setView('Mission Control');setMinimized(false)}}><Workspace view={view} onNavigate={x=>{setView(x);setMinimized(false)}}/></LabWindowFrame></motion.div>}</AnimatePresence></main>
   </div>
 }
