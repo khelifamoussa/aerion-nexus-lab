@@ -13,10 +13,21 @@ const prompts=[
 const makeOutputs=(problem)=>{
  const title=problem.title||'Untitled UAV research problem', question=problem.problem||'Define a bounded civilian UAV control problem.'
  return [
-  `EXPERIMENT CONTRACT\nTitle: ${title}\nProblem: ${question}\nObjective: ${problem.objective||'Specify a measurable tracking objective.'}\nScope: bounded translational UAV model; declared disturbances only.\nMetrics: RMSE, maximum error, settling behaviour and control energy.\nGate: director approval required before simulation.`,
-  `SIMULATION PLAN\nStudy: ${title}\nFreeze mass, drag, actuator lag, reference trajectory, wind model and constraints. Compare baselines under identical initial conditions and compute budgets. Persist configuration, sampled trajectory, metrics and solver metadata.\nEvidence class: simulated data; no real-flight claim.`,
-  'MANUSCRIPT MAP\nAbstract → Introduction → Verified related work → numbered problem formulation → method organigram → reproducible experiments → results with uncertainty → limitations → conclusion. Each quantitative claim must reference an evidence artifact ID.',
-  'CRITICAL REVIEW\nBlock unsupported novelty, superiority, safety and real-flight claims. Verify DOI metadata, dimensional consistency, equation numbering, figure provenance, fair baselines, uncertainty reporting and journal-scope fit. Recommended decision remains Major Revision until all gates are satisfied.'
+  `EXPERIMENT CONTRACT
+Title: ${title}
+Problem: ${question}
+Objective: ${problem.objective||'Specify a measurable tracking objective.'}
+Scope: bounded translational UAV model; declared disturbances only.
+Metrics: RMSE, maximum error, settling behaviour and control energy.
+Gate: director approval required before simulation.`,
+  `SIMULATION PLAN
+Study: ${title}
+Freeze mass, drag, actuator lag, reference trajectory, wind model and constraints. Compare baselines under identical initial conditions and compute budgets. Persist configuration, sampled trajectory, metrics and solver metadata.
+Evidence class: simulated data; no real-flight claim.`,
+  'MANUSCRIPT MAP
+Abstract → Introduction → Verified related work → numbered problem formulation → method organigram → reproducible experiments → results with uncertainty → limitations → conclusion. Each quantitative claim must reference an evidence artifact ID.',
+  'CRITICAL REVIEW
+Block unsupported novelty, superiority, safety and real-flight claims. Verify DOI metadata, dimensional consistency, equation numbering, figure provenance, fair baselines, uncertainty reporting and journal-scope fit. Recommended decision remains Major Revision until all gates are satisfied.'
  ]
 }
 
