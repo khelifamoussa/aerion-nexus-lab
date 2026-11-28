@@ -24,10 +24,10 @@ Gate: director approval required before simulation.`,
 Study: ${title}
 Freeze mass, drag, actuator lag, reference trajectory, wind model and constraints. Compare baselines under identical initial conditions and compute budgets. Persist configuration, sampled trajectory, metrics and solver metadata.
 Evidence class: simulated data; no real-flight claim.`,
-  'MANUSCRIPT MAP
-Abstract → Introduction → Verified related work → numbered problem formulation → method organigram → reproducible experiments → results with uncertainty → limitations → conclusion. Each quantitative claim must reference an evidence artifact ID.',
-  'CRITICAL REVIEW
-Block unsupported novelty, superiority, safety and real-flight claims. Verify DOI metadata, dimensional consistency, equation numbering, figure provenance, fair baselines, uncertainty reporting and journal-scope fit. Recommended decision remains Major Revision until all gates are satisfied.'
+  `MANUSCRIPT MAP
+Abstract → Introduction → Verified related work → numbered problem formulation → method organigram → reproducible experiments → results with uncertainty → limitations → conclusion. Each quantitative claim must reference an evidence artifact ID.`,
+  `CRITICAL REVIEW
+Block unsupported novelty, superiority, safety and real-flight claims. Verify DOI metadata, dimensional consistency, equation numbering, figure provenance, fair baselines, uncertainty reporting and journal-scope fit. Recommended decision remains Major Revision until all gates are satisfied.`
  ]
 }
 
