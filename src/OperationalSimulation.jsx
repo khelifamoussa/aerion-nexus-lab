@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, Download, Play, Save, ShieldAlert } from 'lucide-react'
-import { downloadArtifact, resultToCsv, simulateCampaign } from './scienceEngine'\nimport { addEvidence, addExperiment, readStore } from './researchStore'
+import { downloadArtifact, resultToCsv, simulateCampaign } from './scienceEngine'
+import { addEvidence, addExperiment, readStore } from './researchStore'
 
 const defaults={mass:2.4,drag:.18,wind:1.8,horizon:25,kp:5.5,kd:3.9,ki:.35,controller:'PID',trajectory:'step'}
 const Field=({label,name,value,onChange,step=.1})=><label><span>{label}</span><input type="number" name={name} value={value} step={step} onChange={onChange}/></label>
@@ -15,7 +16,8 @@ function Trace({result}){
 export default function OperationalSimulation(){
  const [params,setParams]=useState(()=>JSON.parse(localStorage.getItem('aerion.simulation.params')||'null')||defaults)
  const [result,setResult]=useState(()=>JSON.parse(localStorage.getItem('aerion.simulation.last')||'null'))
- const [running,setRunning]=useState(false)\n const [history,setHistory]=useState(()=>readStore('experiments',[]))
+ const [running,setRunning]=useState(false)
+ const [history,setHistory]=useState(()=>readStore('experiments',[]))
  const [message,setMessage]=useState('Ready for a deterministic browser simulation.')
  const change=e=>setParams({...params,[e.target.name]:e.target.type==='number'?+e.target.value:e.target.value})
  useEffect(()=>localStorage.setItem('aerion.simulation.params',JSON.stringify(params)),[params])
