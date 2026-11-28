@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, CheckCircle2, Download, Pause, Play, RotateCcw, Save, ShieldCheck, XCircle } from 'lucide-react'
 import { agents } from './labData'
+import ManualDocumentation from './ManualDocumentation'
 import { downloadArtifact } from './scienceEngine'
 import { readStore, uid, writeStore } from './researchStore'
 
@@ -31,7 +32,7 @@ Block unsupported novelty, superiority, safety and real-flight claims. Verify DO
  ]
 }
 
-export default function OperationalAgents(){
+function LocalAgents(){
  const [problem,setProblem]=useState(()=>readStore('problem',{}))
  const [active,setActive]=useState(()=>{const saved=Number(readStore('step',0));return Number.isInteger(saved)&&saved>=0&&saved<agents.length?saved:0})
  const [records,setRecords]=useState(()=>readStore('audit',[]))
@@ -78,4 +79,10 @@ export default function OperationalAgents(){
  <div className="agent-output"><header><span style={{background:agents[active].color}}>AGENT 0{active+1}</span><div><small>{agents[active].role}</small><h3>{agents[active].task}</h3></div></header>{running===active?<div className="real-running"><Bot/><b>Executing deterministic workflow…</b><span>{elapsed}s</span><button onClick={cancel}><Pause/>Cancel</button></div>:rec?<textarea className="editable-agent-output" value={rec.output} onChange={e=>editOutput(active,e.target.value)}/>:<pre>{canRun(active)?'Ready. Review the declared task and run this agent.':'Locked until the preceding agent output is approved by the director.'}</pre>}
  {rec&&running===null&&<div className="approval-bar"><span><b>{rec.mode}</b><small>{rec.durationMs} ms · {rec.model}</small></span><button className="reject" disabled={!canRun(active)||rec.decision==='rejected'} onClick={()=>decide(active,'rejected')}><XCircle/>Reject</button><button className="approve" disabled={!canRun(active)||rec.decision==='approved'||!rec.output.trim()} onClick={()=>decide(active,'approved')}><CheckCircle2/>Approve</button></div>}<footer><b>Evidence gate</b><span>{rec?rec.decision:'Awaiting execution'}</span></footer></div></article>
  <aside className="audit-trail"><header><h3>Audit trail</h3><button disabled={!records.length} onClick={()=>downloadArtifact('aerion-agent-audit.json',JSON.stringify({problem,records},null,2))}><Download/></button></header>{records.length?records.map(x=><div key={x.id} onClick={()=>selectAgent(x.agentIndex)}><span>0{x.agentIndex+1}</span><p><b>{x.agent}</b><small>{x.status} · {x.decision}</small></p></div>):<p className="empty-audit">No execution recorded yet.</p>}<section><Save/><b>Human authority</b><p>Only an approved output unlocks the next agent. Edits automatically return the gate to pending.</p></section></aside></div></section>
+}
+
+export default function OperationalAgents(){
+ const [mode,setMode]=useState(()=>readStore('aerion.agentWorkspaceMode','manual'))
+ const change=next=>{writeStore('aerion.agentWorkspaceMode',next);setMode(next)}
+ return <section><div style={{display:'flex',gap:12,padding:'12px 0',flexWrap:'wrap'}}><button className={mode==='manual'?'primary-action':'secondary-action'} onClick={()=>change('manual')}>External AI · Documentation</button><button className={mode==='local'?'primary-action':'secondary-action'} onClick={()=>change('local')}>Existing local workspace</button></div>{mode==='local'?<LocalAgents/>:<ManualDocumentation/>}</section>
 }
