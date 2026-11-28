@@ -4,7 +4,27 @@ import { downloadArtifact } from './scienceEngine'
 import { readStore, uid, writeStore } from './researchStore'
 
 const sections=['Title & Abstract','Introduction','Related Work','Problem Formulation','Proposed Method','Experiments','Results','Discussion & Limitations','Conclusion','References']
-const initialBody=(title)=>`# ${title||'Evidence-Governed UAV Control Study'}\n\n## Abstract\nState the problem, bounded method, calculated evidence and limitations.\n\n## 1. Introduction\nDescribe the verified research gap.\n\n## 2. Problem Formulation\nThe bounded translational model is\n\nm v̇ = fᵤ + f𝑤 − mg e₃ − Dv                                      (1)\n\n## 3. Experiments\nLink each result to an evidence artifact ID.\n\n## 4. Results and Limitations\nNo real-flight claim is made from simulation-only evidence.\n\n## References\nOnly verified bibliographic records may be inserted.`
+const initialBody=(title)=>`# ${title||'Evidence-Governed UAV Control Study'}
+
+## Abstract
+State the problem, bounded method, calculated evidence and limitations.
+
+## 1. Introduction
+Describe the verified research gap.
+
+## 2. Problem Formulation
+The bounded translational model is
+
+m v̇ = fᵤ + f𝑤 − mg e₃ − Dv                                      (1)
+
+## 3. Experiments
+Link each result to an evidence artifact ID.
+
+## 4. Results and Limitations
+No real-flight claim is made from simulation-only evidence.
+
+## References
+Only verified bibliographic records may be inserted.`
 
 export function OperationalManuscript(){
  const problem=readStore('problem',{})
@@ -14,7 +34,10 @@ export function OperationalManuscript(){
  const [saved,setSaved]=useState(true)
  const save=()=>{writeStore('manuscript',{id:uid('MS'),title:problem.title||'UAV Research Manuscript',body,updatedAt:new Date().toISOString(),evidenceIds:evidence.map(x=>x.id)});setSaved(true)}
  const words=body.trim()?body.trim().split(/\s+/).length:0
- const insertEvidence=id=>{setBody(x=>x+`\n\nEvidence source: [${id}]\n`);setSaved(false)}
+ const insertEvidence=id=>{setBody(x=>x+`
+
+Evidence source: [${id}]
+`);setSaved(false)}
  return <section className="workspace manuscript-workspace operational-manuscript"><header className="workspace-head"><div><small>EDITABLE EVIDENCE-LINKED AUTHORING</small><h2>Operational Manuscript Studio</h2><p>Real editable content, persistent save and explicit evidence insertion.</p></div><div className="manuscript-actions"><span>{saved?'Saved':'Unsaved changes'} · {words} words</span><button className="secondary-action" onClick={save}><Save/>Save revision</button><button className="primary-action" onClick={()=>downloadArtifact('AERION-manuscript.md',body,'text/markdown')}><Download/>Export Markdown</button></div></header>
  <div className="manuscript-operational-layout"><aside className="outline-panel">{sections.map((x,i)=><button key={x} className={active===i?'active':''} onClick={()=>setActive(i)}><span>{String(i+1).padStart(2,'0')}</span><b>{x}</b><small>{body.includes(x.split(' ')[0])?'Present':'Review'}</small></button>)}</aside>
  <article className="live-document"><div className="document-ruler"/><textarea value={body} onChange={e=>{setBody(e.target.value);setSaved(false)}} spellCheck="true"/><footer>Editable research draft · equations and evidence require director verification</footer></article>
