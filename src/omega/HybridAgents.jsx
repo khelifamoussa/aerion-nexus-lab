@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {AGENTS,makePrompt,evidenceSummary} from './hybrid';
 export default function HybridAgents({lang,context,record,comparison,answers,onAnswers,onDraft,onNavigate,onArchive,canArchive,busy}){
-const ar=lang==='AR',L=(a,b)=>ar?b:a,[stage,S]=useState(0),[input,I]=useState(''),[notice,N]=useState('');
+const ar=lang==='AR',L=(a,b)=>ar?b:a,[stage,S]=useState(Math.min(answers.length,3)),[input,I]=useState(answers.length===4?answers[3]:''),[notice,N]=useState('');
 const evidence=evidenceSummary(record,comparison),validEvidence=!!evidence&&record.problem===context.problem&&record.journal===context.journal;
 const ready=!!context.problem.trim()&&answers.slice(0,stage).length===stage&&answers.slice(0,stage).every(Boolean)&&(stage<2||validEvidence);
 const prompt=makePrompt(stage,context,answers,validEvidence?evidence:null);
