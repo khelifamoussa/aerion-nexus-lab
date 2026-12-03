@@ -1,1 +1,39 @@
 .unified-lab{min-height:100vh;background:#edf5fd;color:#173354;font-family:'Times New Roman',serif;overflow-wrap:anywhere}.unified-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px clamp(12px,3vw,40px);background:#fff;border-bottom:1px solid #c3d9ee;box-shadow:0 3px 20px #19487512}.unified-brand,.unified-account{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.unified-brand>span{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#174c91,#469bd5);color:white;font-size:32px}.unified-brand strong,.unified-brand small{display:block;color:#173354}.unified-brand strong{letter-spacing:.12em;font-size:20px}.unified-account button{border:1px solid #abc5df;border-radius:9px;background:#eff6ff;color:#174578;padding:9px 14px;cursor:pointer}.unified-account .access-identity,.unified-account .access-identity *{color:#173354}.unified-main{max-width:1700px;margin:auto;min-width:0}.unified-lab footer{text-align:center;padding:18px;color:#526c88}.unified-lab .omega2{min-height:75vh}.unified-lab .o2tabs{position:sticky;top:0;z-index:5;background:#edf5fd;padding:8px 0}.unified-lab .o2panel{overflow-x:auto}.unified-lab svg{max-width:100%;height:auto}.unified-lab .o2tabs button{min-height:54px}@media(max-width:700px){.unified-header{align-items:flex-start}.unified-lab .o2tabs{position:static}.unified-lab table{font-size:12px}}
+/* Unified visual identity; scientific figures retain their white publication canvas. */
+.unified-lab{--ink:#eaf6ff;--muted:#b4cee3;--edge:#285571;--cyan:#60e5f3;--glass:#0c2943;min-height:100vh;color:var(--ink);background:radial-gradient(ellipse at 80% 8%,#164a72 0,transparent 40%),radial-gradient(ellipse at 7% 45%,#0b4052 0,transparent 40%),linear-gradient(145deg,#041424,#081e35 60%,#0b2944);background-attachment:fixed}
+.unified-lab .unified-header{background:#071c30ee;border-color:#23627d;box-shadow:0 8px 30px #0004;backdrop-filter:blur(16px)}
+.unified-lab .unified-brand strong{color:#f1f9ff}.unified-lab .unified-brand small{color:var(--muted)}
+.unified-lab .unified-brand>span{background:radial-gradient(circle,#19566e,#092238);border:1px solid #55cde4;color:#88f4ff;box-shadow:0 0 22px #29c3e044}
+.unified-lab .unified-account button{background:#113951;color:var(--ink);border-color:#427b99}
+.unified-lab .unified-account .access-identity,.unified-lab .unified-account .access-identity *{color:var(--ink)}
+.unified-lab .unified-main{max-width:1600px;padding:0 clamp(8px,2vw,28px)}
+.unified-lab .omega2{background:transparent;color:var(--ink);padding:clamp(12px,2.5vw,32px)}
+.unified-lab .o2hero{position:relative;isolation:isolate;background:linear-gradient(125deg,#103b59e8,#0a243ce8 70%,#134467e8);border:1px solid #3a7895;box-shadow:0 20px 60px #0004,inset 0 1px 0 #ffffff18;overflow:hidden}
+.unified-lab .o2hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#7ae5ff0b 1px,transparent 1px),linear-gradient(90deg,#7ae5ff0b 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(90deg,transparent,#000)}
+.unified-lab .o2hero h1{color:#f1faff;text-shadow:0 0 24px #52c8ff22}.unified-lab .o2hero small{color:#8fddf7}
+.unified-lab .omega2 p,.unified-lab .omega2 label,.unified-lab .o2hero p{color:var(--muted)}
+.unified-lab .o2badge{color:#d2f5ff;background:#0a253d;border-color:#33728c}
+.unified-lab .o2orb b{color:#d8faff;text-shadow:0 0 28px #38d9f3}.unified-lab .o2orb i{border-color:#52d8f3;box-shadow:0 0 18px #47d8ff55}
+.unified-lab .o2tabs{background:#081f35e8;backdrop-filter:blur(12px);border-radius:16px;padding:8px;gap:8px}
+.unified-lab .omega2 button{color:#d9f5ff;background:linear-gradient(150deg,#154666,#0c2b43);border:1px solid #36718f;box-shadow:0 4px 10px #0002;transition:background .2s,transform .2s,box-shadow .2s}
+.unified-lab .omega2 button:hover:not(:disabled){background:#185677;transform:translateY(-1px);box-shadow:0 0 18px #36d7f32a}
+.unified-lab .o2tabs button.active{background:linear-gradient(125deg,#126bb8,#087f95);border-color:#63e6f5;color:#fff;box-shadow:0 0 18px #27cbe339}
+.unified-lab .o2tabs button small{color:#b1e8ff}
+.unified-lab .o2panel{background:linear-gradient(145deg,#102e48f5,#0b233bf5);border:1px solid var(--edge);box-shadow:0 18px 42px #0003,inset 0 1px 0 #ffffff0c;color:var(--ink)}
+.unified-lab .omega2 h2,.unified-lab .omega2 h3{color:#eaf7ff}
+.unified-lab .omega2 input:not([type=checkbox]):not([type=range]),.unified-lab .omega2 select,.unified-lab .omega2 textarea{background:#071c30;color:#eef8ff;border-color:#355e7a;color-scheme:dark}
+.unified-lab .omega2 textarea::placeholder,.unified-lab .omega2 input::placeholder{color:#9cb9ce}
+.unified-lab .omega2 :is(input,textarea,select,button):focus-visible{outline:2px solid #68e7ff;outline-offset:3px}
+.unified-lab .omega2 input[type=checkbox],.unified-lab .omega2 input[type=range]{accent-color:#45d9ef}
+.unified-lab .o2metrics article{background:linear-gradient(145deg,#163b58,#0b263e);border-color:#33627c;color:#ecf8ff}
+.unified-lab .o2metrics strong{color:#a5efff!important}
+.unified-lab .omega2 table{color:#e6f4ff;background:#0a243a;border:1px solid #285571;border-radius:10px;overflow:hidden}
+.unified-lab .omega2 th{background:#143e5b;color:#e8f8ff}.unified-lab .omega2 td,.unified-lab .omega2 th{border-bottom-color:#285571}
+.unified-lab .omega2 tbody tr:nth-child(even){background:#12324b}.unified-lab .omega2 tbody tr:hover{background:#19415c}
+.unified-lab .o2memory{border-color:#355e7a;background:#0b253b;border-radius:10px;margin:8px 0}
+.unified-lab .o2status,.unified-lab .omega2 a,.unified-lab footer{color:#9ed9f0}
+.unified-lab .o2chart{background:#f8fbff;border:1px solid #8fb1cd;box-shadow:0 8px 24px #0002}
+.unified-lab .o2panel div[style*="rgb(241, 247, 255)"]{color:#173354;border-radius:8px}
+.unified-lab .omega2 textarea.o2draft{font-family:"Times New Roman",serif;line-height:1.65;background:#f8fbff;color:#172f47;border-color:#80a9c8;color-scheme:light}
+@media(max-width:700px){.unified-lab .o2tabs{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.unified-lab .o2tabs button:last-child{grid-column:1/-1}.unified-lab .o2hero{padding:20px}.unified-lab .o2fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.unified-lab .omega2 *{animation:none!important;transition:none!important}}
