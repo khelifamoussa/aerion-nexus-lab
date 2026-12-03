@@ -1,4 +1,4 @@
-import Omega from './omega/Omega'
+import Omega from './omega/Suite'
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Activity, Atom, BookOpen, Box, BrainCircuit, CircleGauge, Database, FileText, FlaskConical, Languages, Pause, Play, Search, ShieldCheck, Sparkles, Wind } from 'lucide-react'
