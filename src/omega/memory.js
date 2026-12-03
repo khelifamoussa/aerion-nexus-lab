@@ -1,0 +1,8 @@
+import {supabase} from '../security/supabase';
+const types=['problem','hypothesis','experiment','failure','review','manuscript','continuation'];
+async function client(){if(!supabase)throw Error('Supabase not configured');const {data,error}=await supabase.auth.getUser();if(error)throw error;if(!data.user)throw Error('Authentication required');return supabase}
+function unwrap({data,error}){if(error)throw error;return data}
+export async function appendMemory(projectId,{title,problem,recordType,payload={},parentId=null}){if(!types.includes(recordType))throw Error('Unsupported record type');const db=await client();return unwrap(await db.from('omega_research_memory').insert({project_id:projectId,title,problem,record_type:recordType,payload,parent_id:parentId}).select().single())}
+export async function searchMemory(projectId,query='',page=0){if(!Number.isInteger(page)||page<0)throw Error('Invalid page');const db=await client();let q=db.from('omega_research_memory').select('id,parent_id,title,problem,record_type,created_at').eq('project_id',projectId);if(query.trim())q=q.ilike('problem','%'+query.trim().replace(/[\\%_]/g,c=>'\\'+c)+'%');return unwrap(await q.order('created_at',{ascending:false}).order('id').range(page*30,page*30+29))}
+export async function getMemory(projectId,id){const db=await client();return unwrap(await db.from('omega_research_memory').select('*').eq('project_id',projectId).eq('id',id).single())}
+export async function continueResearch(projectId,parentId,{title,problem,objective}){const parent=await getMemory(projectId,parentId);return appendMemory(projectId,{title,problem,parentId:parent.id,recordType:'continuation',payload:{objective,originType:parent.record_type,status:'proposed'}})}
