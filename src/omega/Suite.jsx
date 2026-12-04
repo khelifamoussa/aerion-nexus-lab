@@ -4,7 +4,7 @@ import HybridAgents from './HybridAgents';
 import Comparison from './Comparison';
 import {defaults,trajectories,disturbances} from './engine';
 import {researchCycle,draftReport,agentPipeline,SUITE_VERSION} from './suite';
-import {cloudProjects,cloudSave} from './cloud';
+import {cloudProjects,cloudSave,cloudGet} from './cloud';
 import {appendMemory,searchMemory,getMemory} from './memory';
 import './suite.css';
 
@@ -43,13 +43,35 @@ export default function Suite({lang='EN'}){
 
  const save=()=>task(async()=>{
   if(!record||!writable||record.projectId!==project)throw Error('Run in the selected writable project first');
-  let x=cloudRecord;if(!x){x=await cloudSave(project,{...record,params:record.cycle.parameters});CR(x)}
-  const m=await appendMemory(project,{title:record.title,problem:record.problem,recordType:'experiment',payload:{experimentId:x.id,code:x.code,params:record.cycle.optimized.parameters,checks:record.cycle.checks,journal:record.journal,draft,validationStatus:record.cycle.validationStatus,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
+  let x=cloudRecord;if(!x){x=await cloudSave(project,{...record,params:record.cycle.parameters,comparison});CR(x)}
+  const m=await appendMemory(project,{title:record.title,problem:record.problem,recordType:'experiment',payload:{experimentId:x.id,code:x.code,params:record.cycle.optimized.parameters,checks:record.cycle.checks,journal:record.journal,draft,validationStatus:record.cycle.validationStatus,comparison,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
   SA(m.id);M('Saved '+x.code+' / '+m.id);ME(await searchMemory(project,query));
  });
 
- const archiveAgents=()=>task(async()=>{if(!record||!writable||record.projectId!==project)throw Error('Select the writable project used for this experiment before archiving');if(!agentAnswers.length)throw Error('No agent handoffs to archive');const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});SA(m.id);ME(await searchMemory(project,query));M('Archived four-agent handoffs: '+m.id)});
- const choose=async m=>{const x=await getMemory(project,m.id);P(x.problem);J(x.payload?.journal||journal);S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>x.payload?.params?.[k]!==undefined).map(k=>[k,x.payload.params[k]]))});R(null);D('');RF([]);AA((x.payload?.agentHandoffs||x.payload?.handoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean));SC(null);SA(null);CR(null);C(false);T(0)};
+ const archiveAgents=()=>task(async()=>{
+  if(!record||!writable||record.projectId!==project)throw Error('Select the writable project used for this experiment before archiving');
+  if(!agentAnswers.length)throw Error('No agent handoffs to archive');
+  let experiment=cloudRecord;
+  if(!experiment){experiment=await cloudSave(project,{...record,params:record.cycle.parameters,comparison});CR(experiment)}
+  const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{experimentId:experiment.id,experimentCode:experiment.code,params:record.cycle.parameters,comparison,journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
+  SA(m.id);ME(await searchMemory(project,query));M('Archived four-agent handoffs: '+m.id)
+ });
+ const choose=async m=>task(async()=>{
+  const x=await getMemory(project,m.id);
+  let source=x;
+  if(!source.payload?.experimentId&&source.parent_id)source=await getMemory(project,source.parent_id);
+  const payload=x.payload||{},sourcePayload=source.payload||{};
+  const experimentId=payload.experimentId||sourcePayload.experimentId;
+  let experiment=null,stored=null;
+  if(experimentId){stored=await cloudGet(project,experimentId);if(stored?.specification?.cycle)experiment={...stored.specification,projectId:project}}
+  const savedParams=experiment?.cycle?.parameters||sourcePayload.params||payload.params||{};
+  P(x.problem||source.problem||'');J(payload.journal||sourcePayload.journal||journal);
+  S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>savedParams[k]!==undefined).map(k=>[k,savedParams[k]]))});
+  R(experiment);D(experiment?.cycle?.validationStatus==='PASS'?draftReport(experiment):'');
+  RF([]);AA((payload.agentHandoffs||payload.handoffs||sourcePayload.agentHandoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean));
+  SC(payload.comparison||sourcePayload.comparison||experiment?.comparison||null);
+  SA(x.id);CR(stored?{id:stored.id,code:stored.code}:null);C(!!experiment);T(0)
+ });
  const bibliography=refs.filter(x=>x.selected).map((x,i)=>'['+(i+1)+'] '+x.title+'. DOI: '+x.doi).join('\n');
  const documentText=()=>[author,affiliation,draft,bibliography?'## Retrieved bibliography candidates (relevance not verified)\n'+bibliography:''].filter(Boolean).join('\n\n');
  const lookup=()=>task(async()=>{if(!keyword.trim())throw Error('Enter public search terms');const u=new URL('https://api.crossref.org/works');u.searchParams.set('query.bibliographic',keyword);u.searchParams.set('rows','30');u.searchParams.set('filter','from-pub-date:2023-01-01,type:journal-article');u.searchParams.set('select','DOI,title,published');const r=await fetch(u);if(!r.ok)throw Error('Crossref HTTP '+r.status);const data=await r.json();RF(data.message.items.filter(x=>x.DOI&&x.title?.[0]).map(x=>({doi:x.DOI,title:x.title[0],year:x.published?.['date-parts']?.[0]?.[0],selected:false})));M('Crossref metadata retrieved; inspect each original paper before citing.')});
