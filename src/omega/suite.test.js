@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {defaults} from './engine';
-import {researchCycle,draftReport,agentPipeline} from './suite';
+import {researchCycle,draftReport,agentPipeline,evaluateValidation,percentageImprovement} from './suite';
 const quick={...defaults,horizon:3,dt:.04,mpcNp:8,mpcIterations:3};
 describe('Omega 3 research suite',()=>{
  it('runs validated pipeline',()=>{
