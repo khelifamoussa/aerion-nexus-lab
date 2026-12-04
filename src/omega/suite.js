@@ -26,6 +26,7 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  };
  const validationScore=Math.round(100*Object.values(checks).filter(Boolean).length/Object.keys(checks).length);
  const validationStatus=Object.values(checks).every(Boolean)?'PASS':validationScore>=60?'PARTIAL':'FAIL';
+ const sensitivity=robustness.filter(x=>x.name.startsWith('parameter uncertainty')).map((x,i)=>({massFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),dragFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),rmse:x.result.metrics.rmse}));
  const limitations=[
   '3D translational UAV research model only; no attitude, rotor, motor electromagnetic or real-flight model.',
   'Crosswind is represented as an external equivalent force unless the user supplies an aerodynamic conversion model.',
@@ -36,7 +37,7 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  return {
   version:SUITE_VERSION,parameters:p,baseline:[baseline,initialMPC],optimized,history:search.history,
   robustness,pidRobustness,checks,validationScore,validationStatus,improvement,
-  fineRMSE:fine.metrics.rmse,limitations,
+  alternateRMSE:repeat.rmse,fineRMSE:fine.metrics.rmse,sensitivity,limitations,
   next:[{kind:'challenge',description:'Increase repeated-run and uncertainty budgets before publication-grade claims'},{kind:'extend',description:'Add validated aerodynamics or 6-DOF attitude dynamics only as a separate supported model'}]
  };
 }
