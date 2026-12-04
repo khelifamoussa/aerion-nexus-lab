@@ -1,6 +1,7 @@
 import React,{useState,useEffect} from 'react';
 import PublicationStudio from './PublicationStudio';
 import HybridAgents from './HybridAgents';
+import Comparison from './Comparison';
 import {defaults,trajectories,disturbances} from './engine';
 import {researchCycle,draftReport,agentPipeline,SUITE_VERSION} from './suite';
 import {cloudProjects,cloudSave} from './cloud';
@@ -15,9 +16,9 @@ export default function Suite({lang='EN'}){
  const [problem,P]=useState(''),[journal,J]=useState('IEEE Access'),[params,S]=useState({...defaults}),[rounds,RO]=useState(2),[budget,BU]=useState(8),[consent,C]=useState(false);
  const [record,R]=useState(null),[busy,B]=useState(false),[message,M]=useState(''),[projects,PS]=useState([]),[project,PR]=useState('');
  const [memory,ME]=useState([]),[query,Q]=useState(''),[saved,SA]=useState(null),[tab,T]=useState(0),[draft,D]=useState('');
- const [author,A]=useState(''),[affiliation,AF]=useState(''),[refs,RF]=useState([]),[keyword,K]=useState(''),[cloudRecord,CR]=useState(null),[agentAnswers,AA]=useState([]);
+ const [author,A]=useState(''),[affiliation,AF]=useState(''),[refs,RF]=useState([]),[keyword,K]=useState(''),[cloudRecord,CR]=useState(null),[agentAnswers,AA]=useState([]),[comparison,SC]=useState(null);
 
- const invalidateRun=()=>{R(null);D('');SA(null);CR(null);RF([]);AA([])};
+ const invalidateRun=()=>{R(null);D('');SA(null);CR(null);RF([]);AA([]);SC(null)};
  const changeProblem=v=>{P(v);invalidateRun();C(false)};
  const updateParams=patch=>{S(current=>({...current,...patch}));invalidateRun()};
  const updateJournal=v=>{J(v);invalidateRun()};
@@ -34,7 +35,7 @@ export default function Suite({lang='EN'}){
   const useRounds=mode==='quick'?1:rounds,useBudget=mode==='quick'?4:budget;
   const cycle=researchCycle(params,{rounds:useRounds,budget:useBudget,seed:42});
   const next={title:problem.trim().split(/\n/)[0].slice(0,180),problem,journal,cycle,version:SUITE_VERSION,projectId:project,runMode:mode,createdAt:new Date().toISOString()};
-  R(next);D(cycle.validationStatus==='PASS'?draftReport(next):'');SA(null);CR(null);RF([]);AA([]);T(2);
+  R(next);D(cycle.validationStatus==='PASS'?draftReport(next):'');SA(null);CR(null);RF([]);AA([]);SC(null);T(2);
   M(cycle.validationStatus==='PASS'
     ?L('Full pipeline completed and VALIDATOR passed. HERMES manuscript draft unlocked.','اكتمل المسار ونجح VALIDATOR. تم فتح مسودة HERMES.')
     :L('Pipeline completed but publication remains locked until validation passes.','اكتمل المسار لكن النشر يبقى مقفلاً حتى نجاح التحقق.'));
@@ -48,7 +49,7 @@ export default function Suite({lang='EN'}){
  });
 
  const archiveAgents=()=>task(async()=>{if(!record||!writable||record.projectId!==project)throw Error('Select the writable project used for this experiment before archiving');if(!agentAnswers.length)throw Error('No agent handoffs to archive');const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});SA(m.id);ME(await searchMemory(project,query));M('Archived four-agent handoffs: '+m.id)});
- const choose=async m=>{const x=await getMemory(project,m.id);P(x.problem);J(x.payload?.journal||journal);S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>x.payload?.params?.[k]!==undefined).map(k=>[k,x.payload.params[k]]))});R(null);D('');RF([]);AA((x.payload?.agentHandoffs||x.payload?.handoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean));SA(null);CR(null);C(false);T(0)};
+ const choose=async m=>{const x=await getMemory(project,m.id);P(x.problem);J(x.payload?.journal||journal);S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>x.payload?.params?.[k]!==undefined).map(k=>[k,x.payload.params[k]]))});R(null);D('');RF([]);AA((x.payload?.agentHandoffs||x.payload?.handoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean));SC(null);SA(null);CR(null);C(false);T(0)};
  const bibliography=refs.filter(x=>x.selected).map((x,i)=>'['+(i+1)+'] '+x.title+'. DOI: '+x.doi).join('\n');
  const documentText=()=>[author,affiliation,draft,bibliography?'## Retrieved bibliography candidates (relevance not verified)\n'+bibliography:''].filter(Boolean).join('\n\n');
  const lookup=()=>task(async()=>{if(!keyword.trim())throw Error('Enter public search terms');const u=new URL('https://api.crossref.org/works');u.searchParams.set('query.bibliographic',keyword);u.searchParams.set('rows','30');u.searchParams.set('filter','from-pub-date:2023-01-01,type:journal-article');u.searchParams.set('select','DOI,title,published');const r=await fetch(u);if(!r.ok)throw Error('Crossref HTTP '+r.status);const data=await r.json();RF(data.message.items.filter(x=>x.DOI&&x.title?.[0]).map(x=>({doi:x.DOI,title:x.title[0],year:x.published?.['date-parts']?.[0]?.[0],selected:false})));M('Crossref metadata retrieved; inspect each original paper before citing.')});
@@ -101,6 +102,7 @@ export default function Suite({lang='EN'}){
    <h3>{L('Optimization history','سجل التحسين')}</h3><table><thead><tr><th>Round</th><th>Objective</th><th>RMSE</th><th>Effort</th></tr></thead><tbody>{c.history.map(x=><tr key={x.round}><td>{x.round}</td><td>{fmt(x.ranked[0].objective,6)}</td><td>{fmt(x.ranked[0].rmse,6)}</td><td>{fmt(x.ranked[0].effort,3)}</td></tr>)}</tbody></table>
    <button onClick={()=>file('aerion-research-evidence.json',JSON.stringify(record,null,2),'application/json')}>JSON</button>
    <button onClick={()=>T(2)}>{L('Open VALIDATOR','فتح VALIDATOR')}</button>
+   <Comparison cycle={c} comparison={comparison} onComparison={SC} lang={lang}/>
   </>}</section>}
 
   {tab===2&&<section className="o2panel validation-panel"><h2>{L('Independent numerical validation','التحقق العددي المستقل')}</h2>{!c?<p>{L('No research run yet.','لا توجد دورة بحث بعد.')}</p>:<>
@@ -128,7 +130,7 @@ export default function Suite({lang='EN'}){
   </>}</section>}
 
   {tab===5&&<>
-   <HybridAgents lang={lang} context={{problem,journal}} record={record} comparison={null} answers={agentAnswers} onAnswers={AA} onDraft={D} onNavigate={T} onArchive={archiveAgents} canArchive={writable&&!!record&&record.projectId===project} busy={busy}/>
+   <HybridAgents lang={lang} context={{problem,journal}} record={record} comparison={comparison} answers={agentAnswers} onAnswers={AA} onDraft={D} onNavigate={T} onArchive={archiveAgents} canArchive={writable&&!!record&&record.projectId===project} busy={busy}/>
    <section className="o2panel"><h2>{L('Local numerical VALIDATOR','مدقق النتائج العددي المحلي')}</h2><p>{L('VALIDATOR is a deterministic local gate, not a fifth external AI agent. It alone controls whether the manuscript gate opens.','VALIDATOR بوابة حسابية محلية وليس وكيلاً خامساً خارجياً. وهو الذي يتحكم وحده في فتح بوابة المقال.')}</p>{!validator?<p>{L('Run a numerical experiment before requesting evidence-based agent analysis.','شغّل تجربة عددية قبل طلب تحليل الوكلاء المبني على الأدلة.')}</p>:<article className={'agent-card '+validator.status.toLowerCase()}><h3>VALIDATOR · {c.validationScore}/100</h3><strong>{validator.status}</strong><p>{validator.summary}</p><ul>{validator.evidence.map(x=><li key={x}>{x}</li>)}</ul></article>}</section>
   </>}
  </div>;
