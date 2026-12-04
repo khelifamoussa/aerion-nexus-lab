@@ -53,7 +53,7 @@ export default function Suite({lang='EN'}){
   if(!agentAnswers.length)throw Error('No agent handoffs to archive');
   let experiment=cloudRecord;
   if(!experiment){experiment=await cloudSave(project,{...record,params:record.cycle.parameters,comparison});CR(experiment)}
-  const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{experimentId:experiment.id,experimentCode:experiment.code,params:record.cycle.parameters,comparison,journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
+  const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{experimentId:experiment.id,experimentCode:experiment.code,params:record.cycle.parameters,comparison,journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,draft,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
   SA(m.id);ME(await searchMemory(project,query));M('Archived four-agent handoffs: '+m.id)
  });
  const choose=async m=>task(async()=>{
@@ -67,8 +67,9 @@ export default function Suite({lang='EN'}){
   const savedParams=experiment?.cycle?.parameters||sourcePayload.params||payload.params||{};
   P(x.problem||source.problem||'');J(payload.journal||sourcePayload.journal||journal);
   S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>savedParams[k]!==undefined).map(k=>[k,savedParams[k]]))});
-  R(experiment);D(experiment?.cycle?.validationStatus==='PASS'?draftReport(experiment):'');
-  RF([]);AA((payload.agentHandoffs||payload.handoffs||sourcePayload.agentHandoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean));
+  const handoffs=(payload.agentHandoffs||payload.handoffs||sourcePayload.agentHandoffs||[]).map(h=>typeof h==='string'?h:h.response).filter(Boolean);
+  R(experiment);D(payload.draft||sourcePayload.draft||handoffs[3]||(experiment?.cycle?.validationStatus==='PASS'?draftReport(experiment):''));
+  RF([]);AA(handoffs);
   SC(payload.comparison||sourcePayload.comparison||experiment?.comparison||null);
   SA(x.id);CR(stored?{id:stored.id,code:stored.code}:null);C(!!experiment);T(0)
  });
