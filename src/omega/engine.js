@@ -4,7 +4,7 @@ export const defaults={
  disturbanceType:'gust',disturbanceAmplitude:4,disturbanceDirection:0,noiseSigma:.02,forceLimit:30,
  mpcNp:20,mpcQpos:12,mpcQvel:2,mpcR:.08,mpcIterations:10,uncertaintyPct:10
 };
-export const methods=['PID','MPC'];
+export const methods=['PD','PID','PID-FF','MPC'];
 export const trajectories=['hover','circle','helix','figure8'];
 export const disturbances=['none','constant','step','sinusoidal','gust','random'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -31,7 +31,7 @@ export function disturbanceVector(p,t,i){
 function validate(p,method){
  for(const k of ['mass','drag','lag','horizon','dt','kp','kd','ki','disturbanceAmplitude','noiseSigma','forceLimit','mpcNp','mpcQpos','mpcQvel','mpcR','mpcIterations','uncertaintyPct'])
   if(!Number.isFinite(Number(p[k]))||Number(p[k])<0)throw Error('Invalid '+k);
- if(p.mass<.1||p.lag<.02||p.dt<=0||p.dt>p.lag/3||p.horizon<1||p.horizon>60||p.horizon/p.dt>30000||!methods.includes(method)||!trajectories.includes(p.trajectory)||!disturbances.includes(p.disturbanceType))throw Error('Outside supported numerical contract');
+ if(p.mass<.1||p.lag<.02||p.dt<=0||p.dt>p.lag/2||p.horizon<1||p.horizon>60||p.horizon/p.dt>30000||!methods.includes(method)||!trajectories.includes(p.trajectory)||!disturbances.includes(p.disturbanceType))throw Error('Outside supported numerical contract');
  if(p.mpcNp<3||p.mpcNp>60||p.mpcIterations<2||p.mpcIterations>30)throw Error('MPC horizon/iterations outside supported range');
 }
 function matVec(A,x){return A.map(r=>r.reduce((s,v,j)=>s+v*x[j],0))}
@@ -66,7 +66,9 @@ export function simulate(p,method,scenario='configured',seed=42){
    const np=scenario==='noise'?q.noiseSigma*hashNoise(seed,i,j):0,nv=scenario==='noise'?q.noiseSigma*.5*hashNoise(seed+17,i,j):0;
    const ep=r[j]-(state[j]+np),ev=rv[j]-(state[j+3]+nv);
    let u;
-   if(method==='PID')u=q.kp*ep+q.kd*ev+q.ki*state[j+9];
+   if(method==='PD')u=q.kp*ep+q.kd*ev;
+   else if(method==='PID')u=q.kp*ep+q.kd*ev+q.ki*state[j+9];
+   else if(method==='PID-FF')u=q.kp*ep+q.kd*ev+q.ki*state[j+9]+q.mass*ra[j]+q.drag*rv[j];
    else u=predictiveControl1D([state[j]+np,state[j+3]+nv,state[j+6]],t,q,j);
    u=clamp(u,-q.forceLimit,q.forceLimit);
    d[j]=state[j+3];
@@ -92,7 +94,7 @@ export function simulate(p,method,scenario='configured',seed=42){
 }
 export function campaign(p){
  const scenarios=['nominal','configured','noise'];
- return methods.flatMap(method=>scenarios.map(scenario=>simulate(p,method,scenario,42)));
+ return ['PID','MPC'].flatMap(method=>scenarios.map(scenario=>simulate(p,method,scenario,42)));
 }
 export function optimizeMPC(p,{rounds=2,budget=8,seed=42}={}){
  if(!Number.isInteger(rounds)||rounds<1||rounds>4||!Number.isInteger(budget)||budget<2||budget>16)throw Error('Invalid optimization budget');
