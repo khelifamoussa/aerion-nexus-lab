@@ -55,42 +55,59 @@ function predictiveControl1D(state,t,p,axis){
  }
  return U[0];
 }
-export function simulate(p,method,scenario='configured',seed=42){
+export function simulate(p,method,scenario='configured',seed=42,integrationSubsteps=1){
  validate(p,method);
+ if(!Number.isInteger(integrationSubsteps)||integrationSubsteps<1||integrationSubsteps>8)throw Error('Invalid integrationSubsteps');
  const n=Math.ceil(p.horizon/p.dt),h=p.horizon/n;
  const q={...p,dt:h};
  let s=Array(12).fill(0),rows=[],sq=0,abs=0,ise=0,effort=0,max=0,peakForce=0;
- const derivative=(state,t,i)=>{
-  const [r,rv,ra]=reference(t,q.trajectory),dist=scenario==='nominal'?[0,0,0]:disturbanceVector(q,t,i),d=Array(12).fill(0);
+ const controlAt=(state,t,i)=>{
+  const [r,rv,ra]=reference(t,q.trajectory),u=Array(3).fill(0);
   for(let j=0;j<3;j++){
-   const np=scenario==='noise'?q.noiseSigma*hashNoise(seed,i,j):0,nv=scenario==='noise'?q.noiseSigma*.5*hashNoise(seed+17,i,j):0;
+   const np=scenario==='noise'?q.noiseSigma*hashNoise(seed,i,j):0;
+   const nv=scenario==='noise'?q.noiseSigma*.5*hashNoise(seed+17,i,j):0;
    const ep=r[j]-(state[j]+np),ev=rv[j]-(state[j+3]+nv);
-   let u;
-   if(method==='PD')u=q.kp*ep+q.kd*ev;
-   else if(method==='PID')u=q.kp*ep+q.kd*ev+q.ki*state[j+9];
-   else if(method==='PID-FF')u=q.kp*ep+q.kd*ev+q.ki*state[j+9]+q.mass*ra[j]+q.drag*rv[j];
-   else u=predictiveControl1D([state[j]+np,state[j+3]+nv,state[j+6]],t,q,j);
-   u=clamp(u,-q.forceLimit,q.forceLimit);
+   let cmd;
+   if(method==='PD')cmd=q.kp*ep+q.kd*ev;
+   else if(method==='PID')cmd=q.kp*ep+q.kd*ev+q.ki*state[j+9];
+   else if(method==='PID-FF')cmd=q.kp*ep+q.kd*ev+q.ki*state[j+9]+q.mass*ra[j]+q.drag*rv[j];
+   else cmd=predictiveControl1D([state[j]+np,state[j+3]+nv,state[j+6]],t,q,j);
+   u[j]=clamp(cmd,-q.forceLimit,q.forceLimit);
+  }
+  return u;
+ };
+ const plantDerivative=(state,t,i,u)=>{
+  const [r]=reference(t,q.trajectory);
+  const dist=scenario==='nominal'?[0,0,0]:disturbanceVector(q,t,i);
+  const d=Array(12).fill(0);
+  for(let j=0;j<3;j++){
    d[j]=state[j+3];
    d[j+3]=(state[j+6]+dist[j]-q.drag*state[j+3])/q.mass;
-   d[j+6]=(u-state[j+6])/q.lag;
-   d[j+9]=ep;
+   d[j+6]=(u[j]-state[j+6])/q.lag;
+   d[j+9]=r[j]-state[j];
   }
-  return {d,dist,r,rv,ra};
+  return d;
  };
  const plus=(x,k,a)=>x.map((v,j)=>v+a*k[j]);
  for(let i=0;i<=n;i++){
   const t=i*h,[r]=reference(t,q.trajectory),e=Math.hypot(...r.map((v,j)=>v-s[j])),f2=s.slice(6,9).reduce((a,v)=>a+v*v,0),w=(i===0||i===n)?.5:1;
   sq+=w*e*e*h;abs+=w*e*h;ise+=w*e*e*h;effort+=w*f2*h;max=Math.max(max,e);peakForce=Math.max(peakForce,Math.sqrt(f2));
-  const now=derivative(s,t,i),dist=now.dist;
+  const dist=scenario==='nominal'?[0,0,0]:disturbanceVector(q,t,i);
   rows.push({t,r,x:s.slice(0,3),force:s.slice(6,9),error:e,disturbance:dist});
   if(i===n)break;
-  const a=now.d,b=derivative(plus(s,a,h/2),t+h/2,i).d,c2=derivative(plus(s,b,h/2),t+h/2,i).d,d=derivative(plus(s,c2,h),t+h,i).d;
-  s=s.map((v,j)=>v+h*(a[j]+2*b[j]+2*c2[j]+d[j])/6);
-  s[9]=clamp(s[9],-20,20);s[10]=clamp(s[10],-20,20);s[11]=clamp(s[11],-20,20);
-  if(!s.every(Number.isFinite)||Math.max(...s.map(Math.abs))>1e8)throw Error('Numerical divergence');
+  const u=controlAt(s,t,i),hs=h/integrationSubsteps;
+  for(let sub=0;sub<integrationSubsteps;sub++){
+   const ts=t+sub*hs;
+   const a=plantDerivative(s,ts,i,u);
+   const b=plantDerivative(plus(s,a,hs/2),ts+hs/2,i,u);
+   const c=plantDerivative(plus(s,b,hs/2),ts+hs/2,i,u);
+   const d=plantDerivative(plus(s,c,hs),ts+hs,i,u);
+   s=s.map((v,j)=>v+hs*(a[j]+2*b[j]+2*c[j]+d[j])/6);
+   s[9]=clamp(s[9],-20,20);s[10]=clamp(s[10],-20,20);s[11]=clamp(s[11],-20,20);
+   if(!s.every(Number.isFinite)||Math.max(...s.map(Math.abs))>1e8)throw Error('Numerical divergence');
+  }
  }
- return {method,scenario,parameters:{...q},metrics:{rmse:Math.sqrt(sq/q.horizon),mae:abs/q.horizon,iae:abs,ise,max,effort,peakForce},rows};
+ return {method,scenario,parameters:{...q,integrationSubsteps},metrics:{rmse:Math.sqrt(sq/q.horizon),mae:abs/q.horizon,iae:abs,ise,max,effort,peakForce},rows};
 }
 export function campaign(p){
  const scenarios=['nominal','configured','noise'];

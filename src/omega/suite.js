@@ -9,8 +9,8 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  const robustness=robustnessSuite(search.parameters,'MPC');
  const pidRobustness=robustnessSuite(p,'PID');
  const repeat=replication(search.parameters,'MPC');
- const fine=simulate({...search.parameters,dt:search.parameters.dt/2},'MPC','configured',seed);
- const tol=Math.max(1e-4,.02*fine.metrics.rmse);
+ const fine=simulate(search.parameters,'MPC','configured',seed,2);
+ const tol=Math.max(1e-4,.01*fine.metrics.rmse);
  const scenarioPass=robustness.every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
  const checks={
   deterministicRepeat:repeat.same,
@@ -46,7 +46,7 @@ export function agentPipeline(record){
  const atlas={name:'ATLAS',status:'PASS',summary:'Problem bounded to a 3D translational UAV research model with explicit disturbance, controller and measurable KPIs.',evidence:['Research problem','Model scope','RMSE','IAE','ISE','control effort']};
  const orion={name:'ORION',status:'PASS',summary:'Plant, disturbance and finite-horizon predictive-control parameters are frozen and optimized with deterministic seeded search.',evidence:['m='+p.mass,'drag='+p.drag,'lag='+p.lag,'Np='+p.mpcNp,'Qp='+p.mpcQpos,'Qv='+p.mpcQvel,'R='+p.mpcR]};
  const vectra={name:'VECTRA',status:c.robustness.length>=6?'PASS':'FAIL',summary:'PID baseline and optimized MPC are evaluated under identical nominal, disturbance, noise and parameter-uncertainty scenarios.',evidence:c.robustness.map(x=>x.name)};
- const validator={name:'VALIDATOR',status:c.validationStatus,summary:'Independent numerical gates check deterministic repeatability, time-step refinement, finite metrics and robustness coverage.',evidence:Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL'))};
+ const validator={name:'VALIDATOR',status:c.validationStatus,summary:'Independent numerical gates check deterministic repeatability, plant-integration refinement at fixed controller sampling, finite metrics and robustness coverage.',evidence:Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL'))};
  const hermes={name:'HERMES',status:c.validationStatus==='PASS'?'READY':'LOCKED',summary:c.validationStatus==='PASS'?'Structured manuscript generation unlocked; all claims must remain linked to computed evidence.':'Publication generation locked until validator passes.',evidence:['No fabricated references','No real-flight claim','Human review required']};
  return [atlas,orion,vectra,validator,hermes];
 }
@@ -69,7 +69,7 @@ export function draftReport(record){
  'Optimized MPC: RMSE '+m.metrics.rmse.toFixed(6)+' m; effort '+m.metrics.effort.toFixed(4)+' N²s.',
  'RMSE change relative to PID: '+c.improvement.rmsePct.toFixed(2)+'%. Control-effort change relative to PID: '+c.improvement.effortPct.toFixed(2)+'%.',
  ...scenarios,
- '## 5. Validation',
+ '## 5. Validation','Step-refinement holds the MPC sampling interval and prediction horizon fixed while halving only the plant integration step.',
  ...Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL')),
  'Validation status: '+c.validationStatus+' ('+c.validationScore+'/100).',
  '## 6. Limitations',...c.limitations,
