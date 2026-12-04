@@ -22,5 +22,6 @@ describe('Omega 4 manual four-agent workflow',()=>{
   expect(prompt).toContain('simulation only');
   expect(prompt).toContain('HERMES');
  });
+ it('distinguishes MPC tuning from PID optimizer benchmarks',()=>{const prompt=makePrompt(1,{},['ATLAS'],null);expect(prompt).toContain('finite-horizon constrained MPC');expect(prompt).toContain('Random Search, PSO, DE, GA');expect(prompt).toContain('tunes PID gains');});
  it('rejects unknown agent stages',()=>expect(()=>makePrompt(4,{},[],null)).toThrow('Unknown stage'));
 });
