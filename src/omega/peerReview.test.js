@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {compactBlocks,reviewManuscript} from './peerReview';
+describe('publication preflight',()=>{it('removes duplicate figure captions and internal audit',()=>{const b=[{type:'figure',id:'F1'},{type:'paragraph',text:'Figure 1. Duplicate'},{type:'paragraph',text:'Interpretation'},{type:'heading',text:'Appendix A. Final Scientific Publication Audit'},{type:'paragraph',text:'Internal only'}];expect(compactBlocks(b)).toEqual([b[0],b[2]])});it('flags unknown figures',()=>{expect(reviewManuscript('',[{type:'figure',id:'F99'}],[],null,null).find(r=>r.name==='Figure linkage').level).toBe('block')})});
