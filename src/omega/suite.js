@@ -86,7 +86,7 @@ export function draftReport(record){
  'u is box-constrained by |u| ≤ Fmax and solved over a finite prediction horizon using projected iterative optimization. (6)',
  'RMSE = √[(1/T)∫||e||²dt] (7)','E_u = ∫||f||²dt (8)',
  '## 3. Method',
- 'Workflow: ATLAS → ORION → VECTRA → VALIDATOR → HERMES. The same plant, trajectory and evaluation window are used for baseline and proposed control.',
+ 'Four-agent workflow: ATLAS → ORION → VECTRA → HERMES. The separate local VALIDATOR checks the computed record before manuscript release. The same plant, trajectory and evaluation window are used for baseline and proposed control.',
  '## 4. Results',
  'PID baseline: RMSE '+b.metrics.rmse.toFixed(6)+' m; effort '+b.metrics.effort.toFixed(4)+' N²s.',
  'Optimized MPC: RMSE '+m.metrics.rmse.toFixed(6)+' m; effort '+m.metrics.effort.toFixed(4)+' N²s.',
