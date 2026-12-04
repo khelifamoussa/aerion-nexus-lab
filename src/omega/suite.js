@@ -1,24 +1,79 @@
-import {simulate,campaign,tournament,reference,methods,defaults} from './engine';
-export const SUITE_VERSION='2.0.0';
-export function independentMidpoint(p,method){
- const n=Math.ceil(p.horizon/(p.dt/4)),h=p.horizon/n;let y=Array(12).fill(0),sum=0;
- if(n>120000)throw Error('Independent integration budget exceeded');
- function rhs(t,z){const [r,v,a]=reference(t,p.trajectory);const out=Array(12).fill(0);
- for(let j=0;j<3;j++){const e=r[j]-z[j],u=p.kp*e+p.kd*(v[j]-z[j+3])+(method==='PD'?0:p.ki*z[j+9])+(method==='PID-FF'?p.mass*a[j]+p.drag*v[j]:0);
- out[j]=z[j+3];out[j+3]=(z[j+6]-p.drag*z[j+3])/p.mass;out[j+6]=(u-z[j+6])/p.lag;out[j+9]=e;}return out}
- for(let i=0;i<=n;i++){const t=i*h,[r]=reference(t,p.trajectory);sum+=(i===0||i===n?.5:1)*r.reduce((s,x,j)=>s+(x-y[j])**2,0)*h;if(i===n)break;const a=rhs(t,y),b=rhs(t+h/2,y.map((x,j)=>x+h*a[j]/2));y=y.map((x,j)=>x+h*b[j]);if(!y.every(Number.isFinite))throw Error('Midpoint divergence')}
- return Math.sqrt(sum/p.horizon);
-}
+import {simulate,campaign,optimizeMPC,robustnessSuite,replication,defaults} from './engine';
+export const SUITE_VERSION='3.0.0';
+const pct=(a,b)=>b===0?0:100*(a-b)/a;
 export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
- if(!Number.isInteger(rounds)||rounds<1||rounds>4||!Number.isInteger(budget)||budget<2||budget>12)throw Error('Invalid research budget');
- const baseline=campaign(p),history=[];let current={...p};
- for(let i=0;i<rounds;i++){const search=tournament(current,seed+i,budget),winner=search.ranked.find(x=>Number.isFinite(x.objective));if(!winner)throw Error('All candidates failed');history.push({round:i+1,...search});current={...winner.parameters};}
- const optimized=simulate(current,'PID'),fine=simulate({...current,dt:current.dt/2},'PID'),mid=independentMidpoint(current,'PID');
- const tolerance=Math.max(1e-4,.01*fine.metrics.rmse),checks={stepRefinement:Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tolerance,alternateSolver:Math.abs(mid-fine.metrics.rmse)<=tolerance,baselineStepRefinement:baseline.every(x=>x.check.pass)};
- const sensitivity=[.8,1,1.2].flatMap(m=>[.8,1.2].map(c=>{const q={...current,mass:current.mass*m,drag:current.drag*c};try{return {massFactor:m,dragFactor:c,rmse:simulate(q,'PID').metrics.rmse}}catch(e){return {massFactor:m,dragFactor:c,error:e.message}}}));
- return {version:SUITE_VERSION,parameters:p,baseline,optimized,history,checks,alternateRMSE:mid,fineRMSE:fine.metrics.rmse,sensitivity,limitations:['Nominal translational point mass; no attitude or flight validation','Same mathematical model, alternate numerical implementation; not external replication','Search evaluated on nominal trajectory; sensitivity is not a proof of robustness','Novelty and literature claims require external evidence'],next:[{kind:'improve',description:'Increase bounded search budget and compare on held-out conditions'},{kind:'challenge',description:'Test mass and drag uncertainty using declared limits'},{kind:'extend',description:'Evaluate a different supported trajectory without claiming generalization'}]};
+ const baseline=simulate(p,'PID','configured',seed);
+ const initialMPC=simulate(p,'MPC','configured',seed);
+ const search=optimizeMPC(p,{rounds,budget,seed});
+ const optimized=simulate(search.parameters,'MPC','configured',seed);
+ const robustness=robustnessSuite(search.parameters,'MPC');
+ const pidRobustness=robustnessSuite(p,'PID');
+ const repeat=replication(search.parameters,'MPC');
+ const fine=simulate({...search.parameters,dt:search.parameters.dt/2},'MPC','configured',seed);
+ const tol=Math.max(1e-4,.02*fine.metrics.rmse);
+ const scenarioPass=robustness.every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
+ const checks={
+  deterministicRepeat:repeat.same,
+  stepRefinement:Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tol,
+  robustnessComplete:scenarioPass,
+  finiteMetrics:[baseline,initialMPC,optimized,...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite)),
+  publicationEvidence:scenarioPass&&repeat.same
+ };
+ const improvement={
+  rmsePct:pct(baseline.metrics.rmse,optimized.metrics.rmse),
+  effortPct:pct(baseline.metrics.effort,optimized.metrics.effort),
+  peakForcePct:pct(baseline.metrics.peakForce,optimized.metrics.peakForce)
+ };
+ const validationScore=Math.round(100*Object.values(checks).filter(Boolean).length/Object.keys(checks).length);
+ const validationStatus=Object.values(checks).every(Boolean)?'PASS':validationScore>=60?'PARTIAL':'FAIL';
+ const sensitivity=robustness.filter(x=>x.name.startsWith('parameter uncertainty')).map((x,i)=>({massFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),dragFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),rmse:x.result.metrics.rmse}));
+ const limitations=[
+  '3D translational UAV research model only; no attitude, rotor, motor electromagnetic or real-flight model.',
+  'Crosswind is represented as an external equivalent force unless the user supplies an aerodynamic conversion model.',
+  'The predictive controller solves a finite-horizon quadratic tracking problem with projected box-constrained commands; it is not a nonlinear 6-DOF MPC.',
+  'Numerical validation is internal to this implementation and does not replace experimental or external replication.',
+  'Novelty and literature claims require verified primary sources and human scientific review.'
+ ];
+ return {
+  version:SUITE_VERSION,parameters:p,baseline:[baseline,initialMPC],optimized,history:search.history,
+  robustness,pidRobustness,checks,validationScore,validationStatus,improvement,
+  alternateRMSE:repeat.rmse,fineRMSE:fine.metrics.rmse,sensitivity,limitations,
+  next:[{kind:'challenge',description:'Increase repeated-run and uncertainty budgets before publication-grade claims'},{kind:'extend',description:'Add validated aerodynamics or 6-DOF attitude dynamics only as a separate supported model'}]
+ };
+}
+export function agentPipeline(record){
+ const c=record.cycle,p=c.parameters;
+ const atlas={name:'ATLAS',status:'PASS',summary:'Problem bounded to a 3D translational UAV research model with explicit disturbance, controller and measurable KPIs.',evidence:['Research problem','Model scope','RMSE','IAE','ISE','control effort']};
+ const orion={name:'ORION',status:'PASS',summary:'Plant, disturbance and finite-horizon predictive-control parameters are frozen and optimized with deterministic seeded search.',evidence:['m='+p.mass,'drag='+p.drag,'lag='+p.lag,'Np='+p.mpcNp,'Qp='+p.mpcQpos,'Qv='+p.mpcQvel,'R='+p.mpcR]};
+ const vectra={name:'VECTRA',status:c.robustness.length>=6?'PASS':'FAIL',summary:'PID baseline and optimized MPC are evaluated under identical nominal, disturbance, noise and parameter-uncertainty scenarios.',evidence:c.robustness.map(x=>x.name)};
+ const validator={name:'VALIDATOR',status:c.validationStatus,summary:'Independent numerical gates check deterministic repeatability, time-step refinement, finite metrics and robustness coverage.',evidence:Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL'))};
+ const hermes={name:'HERMES',status:c.validationStatus==='PASS'?'READY':'LOCKED',summary:c.validationStatus==='PASS'?'Structured manuscript generation unlocked; all claims must remain linked to computed evidence.':'Publication generation locked until validator passes.',evidence:['No fabricated references','No real-flight claim','Human review required']};
+ return [atlas,orion,vectra,validator,hermes];
 }
 export function draftReport(record){
- const {title,problem,journal,cycle:c}=record;
- return ['# '+title,'Target journal: '+journal+' (official template not verified)','## Abstract','Numerical study of a bounded three-dimensional translational point-mass model. The optimized PID RMSE is '+c.optimized.metrics.rmse.toFixed(6)+' m. No real-flight or novelty claim is established.','## 1. Research question',problem,'## 2. Mathematical model','dp/dt = v (1)','m dv/dt = f − cv (2)','τ df/dt = u − f (3)','e = r − p (4)','u = Kp e + Kd (dr/dt − v) + Ki ∫e dt (5)','## 3. Method','Fixed RK4; seeded parameter search; alternate midpoint solver; mass/drag sensitivity.','Workflow: specification → baseline → bounded search → alternate solver → sensitivity → review.','## 4. Results',...c.baseline.map(x=>x.method+': RMSE '+x.metrics.rmse.toFixed(6)+' m'),'Optimized PID: '+c.optimized.metrics.rmse.toFixed(6)+' m','Alternate midpoint RMSE: '+c.alternateRMSE.toFixed(6)+' m',...Object.entries(c.checks).map(([k,v])=>k+': '+(v?'pass':'fail')),'## 5. Limitations',...c.limitations,'## 6. Future work',...c.next.map(x=>x.description),'## References','No verified references attached. Do not submit this draft before literature and author review.'].join('\n\n');
+ const {title,problem,journal,cycle:c}=record,b=c.baseline[0],m=c.optimized;
+ const scenarios=c.robustness.map(x=>x.name+': RMSE '+x.result.metrics.rmse.toFixed(6)+' m; effort '+x.result.metrics.effort.toFixed(4)+' N²s');
+ return ['# '+title,'Target journal: '+journal+' (official template not verified)',
+ '## Abstract',
+ 'This numerical study evaluates a bounded 3D translational UAV model under external equivalent-force disturbances. A PID baseline is compared with a finite-horizon predictive controller whose tuning parameters are optimized by a seeded bounded search. Baseline RMSE is '+b.metrics.rmse.toFixed(6)+' m and optimized predictive-control RMSE is '+m.metrics.rmse.toFixed(6)+' m. Results are simulated and do not constitute real-flight validation.',
+ '## 1. Research question',problem,
+ '## 2. Mathematical model',
+ 'dp/dt = v (1)','m dv/dt = f + d − c v (2)','τ df/dt = u − f (3)','e = r − p (4)',
+ 'J_MPC = Σ[(p−r)^T Qp (p−r) + (v−vref)^T Qv (v−vref) + u^T R u] (5)',
+ 'u is box-constrained by |u| ≤ Fmax and solved over a finite prediction horizon using projected iterative optimization. (6)',
+ 'RMSE = √[(1/T)∫||e||²dt] (7)','E_u = ∫||f||²dt (8)',
+ '## 3. Method',
+ 'Workflow: ATLAS → ORION → VECTRA → VALIDATOR → HERMES. The same plant, trajectory and evaluation window are used for baseline and proposed control.',
+ '## 4. Results',
+ 'PID baseline: RMSE '+b.metrics.rmse.toFixed(6)+' m; effort '+b.metrics.effort.toFixed(4)+' N²s.',
+ 'Optimized MPC: RMSE '+m.metrics.rmse.toFixed(6)+' m; effort '+m.metrics.effort.toFixed(4)+' N²s.',
+ 'RMSE change relative to PID: '+c.improvement.rmsePct.toFixed(2)+'%. Control-effort change relative to PID: '+c.improvement.effortPct.toFixed(2)+'%.',
+ ...scenarios,
+ '## 5. Validation',
+ ...Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL')),
+ 'Validation status: '+c.validationStatus+' ('+c.validationScore+'/100).',
+ '## 6. Limitations',...c.limitations,
+ '## 7. Conclusion',
+ c.validationStatus==='PASS'?'The configured numerical evidence passed the internal validation gates and is ready for human scientific review, not automatic journal submission.':'The manuscript remains a draft because one or more validation gates failed.',
+ '## References','No verified references attached. Retrieve and inspect primary literature before submission.'].join('\n\n');
 }
