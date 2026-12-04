@@ -1,6 +1,16 @@
 import {simulate,campaign,optimizeMPC,robustnessSuite,replication,defaults} from './engine';
-export const SUITE_VERSION='3.0.0';
-const pct=(a,b)=>b===0?0:100*(a-b)/a;
+export const SUITE_VERSION='4.0.0';
+export function percentageImprovement(baseline,candidate){
+ if(!Number.isFinite(baseline)||!Number.isFinite(candidate))return null;
+ if(baseline===0)return candidate===0?0:null;
+ return 100*(baseline-candidate)/baseline;
+}
+export function evaluateValidation(checks){
+ const values=Object.values(checks||{});
+ const score=values.length?Math.round(100*values.filter(Boolean).length/values.length):0;
+ const status=values.length&&values.every(Boolean)?'PASS':score>=60?'PARTIAL':'FAIL';
+ return {score,status,publicationUnlocked:status==='PASS'};
+}
 export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  const baseline=simulate(p,'PID','configured',seed);
  const initialMPC=simulate(p,'MPC','configured',seed);
@@ -13,9 +23,9 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  const tol=Math.max(1e-4,.01*fine.metrics.rmse);
  const scenarioPass=robustness.every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
  const improvement={
-  rmsePct:pct(baseline.metrics.rmse,optimized.metrics.rmse),
-  effortPct:pct(baseline.metrics.effort,optimized.metrics.effort),
-  peakForcePct:pct(baseline.metrics.peakForce,optimized.metrics.peakForce)
+  rmsePct:percentageImprovement(baseline.metrics.rmse,optimized.metrics.rmse),
+  effortPct:percentageImprovement(baseline.metrics.effort,optimized.metrics.effort),
+  peakForcePct:percentageImprovement(baseline.metrics.peakForce,optimized.metrics.peakForce)
  };
  const baselineObjective=baseline.metrics.rmse+.0002*baseline.metrics.effort;
  const optimizedObjective=optimized.metrics.rmse+.0002*optimized.metrics.effort;
@@ -25,17 +35,20 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
   compositeBenefit:optimizedObjective<baselineObjective,
   verdict:optimized.metrics.rmse<baseline.metrics.rmse&&optimizedObjective<baselineObjective?'IMPROVED':'DEGRADED'
  };
+ const stepRefinement=Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tol;
+ const finiteMetrics=[baseline,initialMPC,optimized,...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite));
  const checks={
   deterministicRepeat:repeat.same,
-  stepRefinement:Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tol,
+  stepRefinement,
   robustnessComplete:scenarioPass,
-  finiteMetrics:[baseline,initialMPC,optimized,...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite)),
+  finiteMetrics,
   trackingBenefit:performance.trackingBenefit,
   compositeBenefit:performance.compositeBenefit,
-  publicationEvidence:scenarioPass&&repeat.same&&performance.trackingBenefit&&performance.compositeBenefit
+  publicationEvidence:scenarioPass&&repeat.same&&stepRefinement&&finiteMetrics&&performance.trackingBenefit&&performance.compositeBenefit
  };
- const validationScore=Math.round(100*Object.values(checks).filter(Boolean).length/Object.keys(checks).length);
- const validationStatus=Object.values(checks).every(Boolean)?'PASS':validationScore>=60?'PARTIAL':'FAIL';
+ const validation=evaluateValidation(checks);
+ const validationScore=validation.score;
+ const validationStatus=validation.status;
  const sensitivity=robustness.filter(x=>x.name.startsWith('parameter uncertainty')).map((x,i)=>({massFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),dragFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),rmse:x.result.metrics.rmse}));
  const limitations=[
   '3D translational UAV research model only; no attitude, rotor, motor electromagnetic or real-flight model.',
