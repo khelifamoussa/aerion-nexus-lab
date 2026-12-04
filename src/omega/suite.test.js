@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {defaults} from './engine';
 import {researchCycle,draftReport,agentPipeline,evaluateValidation,percentageImprovement} from './suite';
 const quick={...defaults,horizon:3,dt:.04,mpcNp:8,mpcIterations:3};
-describe('Omega 3 research suite',()=>{
+describe('Omega 4 research suite',()=>{
  it('runs validated pipeline',()=>{
   const c=researchCycle(quick,{rounds:1,budget:2,seed:42});
   expect(c.history).toHaveLength(1);
@@ -15,7 +15,6 @@ describe('Omega 3 research suite',()=>{
  });
  it('rejects unbounded execution',()=>expect(()=>researchCycle(quick,{rounds:100})).toThrow());
  it('preserves seeded optimization',()=>expect(researchCycle(quick,{rounds:1,budget:2,seed:42}).history).toEqual(researchCycle(quick,{rounds:1,budget:2,seed:42}).history));
-}
  it('never unlocks publication when tracking or composite performance degrades',()=>{
   const result=evaluateValidation({deterministicRepeat:true,stepRefinement:true,robustnessComplete:true,finiteMetrics:true,trackingBenefit:false,compositeBenefit:false,publicationEvidence:false});
   expect(result).toEqual({score:57,status:'FAIL',publicationUnlocked:false});
