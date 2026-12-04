@@ -81,7 +81,7 @@ export default function Suite({lang='EN'}){
    </div><p className="scope-note">{L('Scope: translational point-mass + force lag. No attitude, rotor aerodynamics, motor electromagnetic model, obstacle avoidance or real flight.','النطاق: حركة انتقالية + تأخر القوة. لا يتضمن زوايا الطائرة أو ديناميكا المراوح أو المحرك الكهرومغناطيسي أو الطيران الحقيقي.')}</p></div>
 
    <div className="config-group"><h3>{L('Disturbance & uncertainty','الاضطراب وعدم اليقين')}</h3><div className="o2fields">
-    <label>{L('Disturbance type','نوع الاضطراب')}<select value={params.disturbanceType} onChange={e=>S({...params,disturbanceType:e.target.value})}>{disturbances.map(x=><option key={x}>{x}</option>)}</select></label>
+    <label>{L('Disturbance type','نوع الاضطراب')}<select value={params.disturbanceType} onChange={e=>updateParams({disturbanceType:e.target.value})}>{disturbances.map(x=><option key={x}>{x}</option>)}</select></label>
     {['disturbanceAmplitude','disturbanceDirection','noiseSigma','uncertaintyPct'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>updateParams({[k]:e.target.valueAsNumber})}/></label>)}
    </div><p className="scope-note">{L('Disturbance amplitude is an equivalent external force in N; it is not automatically interpreted as wind speed.','سعة الاضطراب هي قوة خارجية مكافئة بالنيوتن، ولا تُفسّر تلقائياً كسرعة رياح.')}</p></div>
 
