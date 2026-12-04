@@ -12,17 +12,27 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  const fine=simulate(search.parameters,'MPC','configured',seed,2);
  const tol=Math.max(1e-4,.01*fine.metrics.rmse);
  const scenarioPass=robustness.every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
+ const improvement={
+  rmsePct:pct(baseline.metrics.rmse,optimized.metrics.rmse),
+  effortPct:pct(baseline.metrics.effort,optimized.metrics.effort),
+  peakForcePct:pct(baseline.metrics.peakForce,optimized.metrics.peakForce)
+ };
+ const baselineObjective=baseline.metrics.rmse+.0002*baseline.metrics.effort;
+ const optimizedObjective=optimized.metrics.rmse+.0002*optimized.metrics.effort;
+ const performance={
+  baselineObjective,optimizedObjective,
+  trackingBenefit:optimized.metrics.rmse<baseline.metrics.rmse,
+  compositeBenefit:optimizedObjective<baselineObjective,
+  verdict:optimized.metrics.rmse<baseline.metrics.rmse&&optimizedObjective<baselineObjective?'IMPROVED':'DEGRADED'
+ };
  const checks={
   deterministicRepeat:repeat.same,
   stepRefinement:Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tol,
   robustnessComplete:scenarioPass,
   finiteMetrics:[baseline,initialMPC,optimized,...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite)),
-  publicationEvidence:scenarioPass&&repeat.same
- };
- const improvement={
-  rmsePct:pct(baseline.metrics.rmse,optimized.metrics.rmse),
-  effortPct:pct(baseline.metrics.effort,optimized.metrics.effort),
-  peakForcePct:pct(baseline.metrics.peakForce,optimized.metrics.peakForce)
+  trackingBenefit:performance.trackingBenefit,
+  compositeBenefit:performance.compositeBenefit,
+  publicationEvidence:scenarioPass&&repeat.same&&performance.trackingBenefit&&performance.compositeBenefit
  };
  const validationScore=Math.round(100*Object.values(checks).filter(Boolean).length/Object.keys(checks).length);
  const validationStatus=Object.values(checks).every(Boolean)?'PASS':validationScore>=60?'PARTIAL':'FAIL';
@@ -36,7 +46,7 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  ];
  return {
   version:SUITE_VERSION,parameters:p,baseline:[baseline,initialMPC],optimized,history:search.history,
-  robustness,pidRobustness,checks,validationScore,validationStatus,improvement,
+  robustness,pidRobustness,checks,validationScore,validationStatus,improvement,performance,
   alternateRMSE:repeat.rmse,fineRMSE:fine.metrics.rmse,sensitivity,limitations,
   next:[{kind:'challenge',description:'Increase repeated-run and uncertainty budgets before publication-grade claims'},{kind:'extend',description:'Add validated aerodynamics or 6-DOF attitude dynamics only as a separate supported model'}]
  };
@@ -67,13 +77,14 @@ export function draftReport(record){
  '## 4. Results',
  'PID baseline: RMSE '+b.metrics.rmse.toFixed(6)+' m; effort '+b.metrics.effort.toFixed(4)+' N²s.',
  'Optimized MPC: RMSE '+m.metrics.rmse.toFixed(6)+' m; effort '+m.metrics.effort.toFixed(4)+' N²s.',
- 'RMSE change relative to PID: '+c.improvement.rmsePct.toFixed(2)+'%. Control-effort change relative to PID: '+c.improvement.effortPct.toFixed(2)+'%.',
+ 'RMSE change relative to PID: '+c.improvement.rmsePct.toFixed(2)+'% ('+(c.improvement.rmsePct>0?'IMPROVEMENT':'DEGRADATION')+'). Control-effort change relative to PID: '+c.improvement.effortPct.toFixed(2)+'%.',
+ 'Composite objective: PID '+c.performance.baselineObjective.toFixed(6)+' vs optimized MPC '+c.performance.optimizedObjective.toFixed(6)+' — '+c.performance.verdict+'.',
  ...scenarios,
  '## 5. Validation','Step-refinement holds the MPC sampling interval and prediction horizon fixed while halving only the plant integration step.',
  ...Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL')),
  'Validation status: '+c.validationStatus+' ('+c.validationScore+'/100).',
  '## 6. Limitations',...c.limitations,
  '## 7. Conclusion',
- c.validationStatus==='PASS'?'The configured numerical evidence passed the internal validation gates and is ready for human scientific review, not automatic journal submission.':'The manuscript remains a draft because one or more validation gates failed.',
+ c.validationStatus==='PASS'?'The configured numerical evidence passed the internal validation and performance gates and is ready for human scientific review, not automatic journal submission.':'The manuscript remains a draft because one or more validation gates failed.',
  '## References','No verified references attached. Retrieve and inspect primary literature before submission.'].join('\n\n');
 }
