@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import PublicationStudio from './PublicationStudio';
+import HybridAgents from './HybridAgents';
 import {defaults,trajectories,disturbances} from './engine';
 import {researchCycle,draftReport,agentPipeline,SUITE_VERSION} from './suite';
 import {cloudProjects,cloudSave} from './cloud';
@@ -14,9 +15,15 @@ export default function Suite({lang='EN'}){
  const [problem,P]=useState(''),[journal,J]=useState('IEEE Access'),[params,S]=useState({...defaults}),[rounds,RO]=useState(2),[budget,BU]=useState(8),[consent,C]=useState(false);
  const [record,R]=useState(null),[busy,B]=useState(false),[message,M]=useState(''),[projects,PS]=useState([]),[project,PR]=useState('');
  const [memory,ME]=useState([]),[query,Q]=useState(''),[saved,SA]=useState(null),[tab,T]=useState(0),[draft,D]=useState('');
- const [author,A]=useState(''),[affiliation,AF]=useState(''),[refs,RF]=useState([]),[keyword,K]=useState(''),[cloudRecord,CR]=useState(null);
+ const [author,A]=useState(''),[affiliation,AF]=useState(''),[refs,RF]=useState([]),[keyword,K]=useState(''),[cloudRecord,CR]=useState(null),[agentAnswers,AA]=useState([]);
 
- const changeProblem=v=>{P(v);R(null);D('');SA(null);CR(null);C(false)};
+ const invalidateRun=()=>{R(null);D('');SA(null);CR(null);RF([]);AA([])};
+ const changeProblem=v=>{P(v);invalidateRun();C(false)};
+ const updateParams=patch=>{S(current=>({...current,...patch}));invalidateRun()};
+ const updateJournal=v=>{J(v);invalidateRun()};
+ const updateProject=v=>{PR(v);invalidateRun()};
+ const updateRounds=v=>{RO(v);invalidateRun()};
+ const updateBudget=v=>{BU(v);invalidateRun()};
  const writable=projects.some(x=>x.id===project&&['director','researcher'].includes(x.role));
  const task=async fn=>{B(true);M('');try{await fn()}catch(e){M(e.message||String(e))}finally{B(false)}};
 
@@ -27,7 +34,7 @@ export default function Suite({lang='EN'}){
   const useRounds=mode==='quick'?1:rounds,useBudget=mode==='quick'?4:budget;
   const cycle=researchCycle(params,{rounds:useRounds,budget:useBudget,seed:42});
   const next={title:problem.trim().split(/\n/)[0].slice(0,180),problem,journal,cycle,version:SUITE_VERSION,projectId:project,runMode:mode,createdAt:new Date().toISOString()};
-  R(next);D(cycle.validationStatus==='PASS'?draftReport(next):'');SA(null);CR(null);RF([]);T(2);
+  R(next);D(cycle.validationStatus==='PASS'?draftReport(next):'');SA(null);CR(null);RF([]);AA([]);T(2);
   M(cycle.validationStatus==='PASS'
     ?L('Full pipeline completed and VALIDATOR passed. HERMES manuscript draft unlocked.','اكتمل المسار ونجح VALIDATOR. تم فتح مسودة HERMES.')
     :L('Pipeline completed but publication remains locked until validation passes.','اكتمل المسار لكن النشر يبقى مقفلاً حتى نجاح التحقق.'));
@@ -36,16 +43,17 @@ export default function Suite({lang='EN'}){
  const save=()=>task(async()=>{
   if(!record||!writable||record.projectId!==project)throw Error('Run in the selected writable project first');
   let x=cloudRecord;if(!x){x=await cloudSave(project,{...record,params:record.cycle.parameters});CR(x)}
-  const m=await appendMemory(project,{title:record.title,problem:record.problem,recordType:'experiment',payload:{experimentId:x.id,code:x.code,params:record.cycle.optimized.parameters,checks:record.cycle.checks,journal:record.journal,draft,validationStatus:record.cycle.validationStatus,pipeline:agentPipeline(record)}});
+  const m=await appendMemory(project,{title:record.title,problem:record.problem,recordType:'experiment',payload:{experimentId:x.id,code:x.code,params:record.cycle.optimized.parameters,checks:record.cycle.checks,journal:record.journal,draft,validationStatus:record.cycle.validationStatus,agentHandoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});
   SA(m.id);M('Saved '+x.code+' / '+m.id);ME(await searchMemory(project,query));
  });
 
- const choose=async m=>{const x=await getMemory(project,m.id);P(x.problem);J(x.payload?.journal||journal);S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>x.payload?.params?.[k]!==undefined).map(k=>[k,x.payload.params[k]]))});R(null);D('');RF([]);SA(null);CR(null);C(false);T(0)};
+ const archiveAgents=()=>task(async()=>{if(!record||!writable||record.projectId!==project)throw Error('Select the writable project used for this experiment before archiving');if(!agentAnswers.length)throw Error('No agent handoffs to archive');const m=await appendMemory(project,{title:record.title+' — four-agent handoffs',problem:record.problem,recordType:'review',parentId:saved||null,payload:{journal:record.journal,runVersion:record.version,validationStatus:record.cycle.validationStatus,validationScore:record.cycle.validationScore,checks:record.cycle.checks,handoffs:agentAnswers.map((response,index)=>({agent:['ATLAS','ORION','VECTRA','HERMES'][index],response})),externalResponsesUnverified:true}});SA(m.id);ME(await searchMemory(project,query));M('Archived four-agent handoffs: '+m.id)});
+ const choose=async m=>{const x=await getMemory(project,m.id);P(x.problem);J(x.payload?.journal||journal);S({...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>x.payload?.params?.[k]!==undefined).map(k=>[k,x.payload.params[k]]))});R(null);D('');RF([]);AA([]);SA(null);CR(null);C(false);T(0)};
  const bibliography=refs.filter(x=>x.selected).map((x,i)=>'['+(i+1)+'] '+x.title+'. DOI: '+x.doi).join('\n');
  const documentText=()=>[author,affiliation,draft,bibliography?'## Retrieved bibliography candidates (relevance not verified)\n'+bibliography:''].filter(Boolean).join('\n\n');
  const lookup=()=>task(async()=>{if(!keyword.trim())throw Error('Enter public search terms');const u=new URL('https://api.crossref.org/works');u.searchParams.set('query.bibliographic',keyword);u.searchParams.set('rows','30');u.searchParams.set('filter','from-pub-date:2023-01-01,type:journal-article');u.searchParams.set('select','DOI,title,published');const r=await fetch(u);if(!r.ok)throw Error('Crossref HTTP '+r.status);const data=await r.json();RF(data.message.items.filter(x=>x.DOI&&x.title?.[0]).map(x=>({doi:x.DOI,title:x.title[0],year:x.published?.['date-parts']?.[0]?.[0],selected:false})));M('Crossref metadata retrieved; inspect each original paper before citing.')});
- const tabs=[L('Discovery','الاكتشاف'),L('Experiments','التجارب'),L('Validation','التحقق'),L('Memory','الذاكرة'),L('Publication','النشر'),L('Five Agents','الوكلاء الخمسة')];
- const c=record?.cycle,pipeline=record?agentPipeline(record):[];
+ const tabs=[L('Discovery','الاكتشاف'),L('Experiments','التجارب'),L('Validation','التحقق'),L('Memory','الذاكرة'),L('Publication','النشر'),L('Four Agents','الوكلاء الأربعة')];
+ const c=record?.cycle,pipeline=record?agentPipeline(record):[],validator=pipeline.find(x=>x.name==='VALIDATOR');
  const statusClass=c?.validationStatus?.toLowerCase()||'idle';
 
  return <div className="omega2" dir={ar?'rtl':'ltr'}>
@@ -62,27 +70,27 @@ export default function Suite({lang='EN'}){
    <label className="wide">{L('Scientific problem','المشكلة العلمية')}<textarea value={problem} onChange={e=>changeProblem(e.target.value)} placeholder={L('Example: improve circular UAV tracking under crosswind-equivalent force using constrained MPC while reducing RMSE and control effort.','مثال: تحسين تتبع مسار دائري تحت اضطراب رياح مكافئ باستعمال MPC مع تقليل RMSE وجهد التحكم.')}/></label>
 
    <div className="config-group"><h3>{L('Research context','سياق البحث')}</h3><div className="o2fields">
-    <label>{L('Target journal','المجلة المستهدفة')}<select value={journal} onChange={e=>J(e.target.value)}>{['IEEE Access','IEEE Transactions on Control Systems Technology','Control Engineering Practice','ISA Transactions','Applied Sciences','Other'].map(x=><option key={x}>{x}</option>)}</select></label>
-    <label>{L('Cloud project','المشروع السحابي')}<select disabled={busy} value={project} onChange={e=>PR(e.target.value)}><option value="">Local only</option>{projects.map(x=><option key={x.id} value={x.id}>{x.title} · {x.role}</option>)}</select></label>
-    <label>{L('Trajectory','المسار')}<select value={params.trajectory} onChange={e=>S({...params,trajectory:e.target.value})}>{trajectories.map(x=><option key={x}>{x}</option>)}</select></label>
+    <label>{L('Target journal','المجلة المستهدفة')}<select value={journal} onChange={e=>updateJournal(e.target.value)}>{['IEEE Access','IEEE Transactions on Control Systems Technology','Control Engineering Practice','ISA Transactions','Applied Sciences','Other'].map(x=><option key={x}>{x}</option>)}</select></label>
+    <label>{L('Cloud project','المشروع السحابي')}<select disabled={busy} value={project} onChange={e=>updateProject(e.target.value)}><option value="">Local only</option>{projects.map(x=><option key={x.id} value={x.id}>{x.title} · {x.role}</option>)}</select></label>
+    <label>{L('Trajectory','المسار')}<select value={params.trajectory} onChange={e=>updateParams({trajectory:e.target.value})}>{trajectories.map(x=><option key={x}>{x}</option>)}</select></label>
    </div></div>
 
    <div className="config-group"><h3>{L('3D translational plant','النموذج الانتقالي ثلاثي الأبعاد')}</h3><div className="o2fields">
-    {['mass','drag','lag','dt','horizon','forceLimit'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>S({...params,[k]:e.target.valueAsNumber})}/></label>)}
+    {['mass','drag','lag','dt','horizon','forceLimit'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>updateParams({[k]:e.target.valueAsNumber})}/></label>)}
    </div><p className="scope-note">{L('Scope: translational point-mass + force lag. No attitude, rotor aerodynamics, motor electromagnetic model, obstacle avoidance or real flight.','النطاق: حركة انتقالية + تأخر القوة. لا يتضمن زوايا الطائرة أو ديناميكا المراوح أو المحرك الكهرومغناطيسي أو الطيران الحقيقي.')}</p></div>
 
    <div className="config-group"><h3>{L('Disturbance & uncertainty','الاضطراب وعدم اليقين')}</h3><div className="o2fields">
     <label>{L('Disturbance type','نوع الاضطراب')}<select value={params.disturbanceType} onChange={e=>S({...params,disturbanceType:e.target.value})}>{disturbances.map(x=><option key={x}>{x}</option>)}</select></label>
-    {['disturbanceAmplitude','disturbanceDirection','noiseSigma','uncertaintyPct'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>S({...params,[k]:e.target.valueAsNumber})}/></label>)}
+    {['disturbanceAmplitude','disturbanceDirection','noiseSigma','uncertaintyPct'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>updateParams({[k]:e.target.valueAsNumber})}/></label>)}
    </div><p className="scope-note">{L('Disturbance amplitude is an equivalent external force in N; it is not automatically interpreted as wind speed.','سعة الاضطراب هي قوة خارجية مكافئة بالنيوتن، ولا تُفسّر تلقائياً كسرعة رياح.')}</p></div>
 
-   <div className="config-group"><h3>{L('Baseline PID','المتحكم المرجعي PID')}</h3><div className="o2fields">{['kp','ki','kd'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>S({...params,[k]:e.target.valueAsNumber})}/></label>)}</div></div>
+   <div className="config-group"><h3>{L('Baseline PID','المتحكم المرجعي PID')}</h3><div className="o2fields">{['kp','ki','kd'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>updateParams({[k]:e.target.valueAsNumber})}/></label>)}</div></div>
 
-   <div className="config-group"><h3>{L('Constrained predictive controller','المتحكم التنبؤي المقيد')}</h3><div className="o2fields">{['mpcNp','mpcQpos','mpcQvel','mpcR','mpcIterations'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>S({...params,[k]:e.target.valueAsNumber})}/></label>)}</div></div>
+   <div className="config-group"><h3>{L('Constrained predictive controller','المتحكم التنبؤي المقيد')}</h3><div className="o2fields">{['mpcNp','mpcQpos','mpcQvel','mpcR','mpcIterations'].map(k=><label key={k}>{k}<input type="number" step="any" value={params[k]} onChange={e=>updateParams({[k]:e.target.valueAsNumber})}/></label>)}</div></div>
 
-   <div className="config-group"><h3>{L('Optimization budget','ميزانية التحسين')}</h3><div className="o2fields"><label>{L('Search rounds','دورات البحث')}<input type="number" min="1" max="4" value={rounds} onChange={e=>RO(e.target.valueAsNumber)}/></label><label>{L('Candidates / round','المرشحون / دورة')}<input type="number" min="2" max="16" value={budget} onChange={e=>BU(e.target.valueAsNumber)}/></label></div></div>
+   <div className="config-group"><h3>{L('Optimization budget','ميزانية التحسين')}</h3><div className="o2fields"><label>{L('Search rounds','دورات البحث')}<input type="number" min="1" max="4" value={rounds} onChange={e=>updateRounds(e.target.valueAsNumber)}/></label><label>{L('Candidates / round','المرشحون / دورة')}<input type="number" min="2" max="16" value={budget} onChange={e=>updateBudget(e.target.valueAsNumber)}/></label></div></div>
 
-   <label className="o2check"><input type="checkbox" checked={consent} onChange={e=>C(e.target.checked)}/><span>{L('I understand this is a reproducible numerical research model, not a complete real quadrotor or real-flight validation.','أفهم أن هذا نموذج بحث عددي قابل لإعادة الإنتاج وليس نموذج كوادروتور كامل أو تحقق طيران حقيقي.')}</span></label>
+   <label className="o2check"><input type="checkbox" checked={consent} onChange={e=>{C(e.target.checked);if(!e.target.checked)invalidateRun()}}/><span>{L('I understand this is a reproducible numerical research model, not a complete real quadrotor or real-flight validation.','أفهم أن هذا نموذج بحث عددي قابل لإعادة الإنتاج وليس نموذج كوادروتور كامل أو تحقق طيران حقيقي.')}</span></label>
    <div className="run-actions"><button className="pipeline-run" disabled={busy||!consent||!problem.trim()} onClick={()=>execute('full')}>{L('RUN FULL RESEARCH PIPELINE','تشغيل مسار البحث الكامل')}</button><button disabled={busy||!consent||!problem.trim()} onClick={()=>execute('quick')}>{L('RUN QUICK TEST','تشغيل اختبار سريع')}</button></div>
    <p className="scope-note">{L('Quick Test uses one round and four candidates and is explicitly not publication-grade.','الاختبار السريع يستعمل دورة واحدة وأربعة مرشحين وليس تشغيلًا بجودة النشر.')}</p>
   </section>}
@@ -119,6 +127,9 @@ export default function Suite({lang='EN'}){
    <button disabled={!draft} onClick={()=>file('aerion-validated-draft.md',documentText(),'text/markdown')}>Markdown</button>
   </>}</section>}
 
-  {tab===5&&<section className="o2panel"><h2>{L('Five-agent scientific pipeline','مسار الوكلاء الخمسة')}</h2><p>{L('These stages summarize traceable local computation and validation; no remote AI execution is falsely claimed.','هذه المراحل تلخص حساباً محلياً قابلاً للتتبع والتحقق، ولا تدّعي تنفيذ ذكاء اصطناعي خارجي غير موجود.')}</p>{!record?<p>{L('Run the full pipeline first.','شغّل المسار الكامل أولاً.')}</p>:<div className="five-agent-grid">{pipeline.map((a,i)=><article key={a.name} className={'agent-card '+a.status.toLowerCase()}><small>0{i+1}</small><h3>{a.name}</h3><strong>{a.status}</strong><p>{a.summary}</p><ul>{a.evidence.slice(0,6).map(x=><li key={x}>{x}</li>)}</ul></article>)}</div>}</section>}
+  {tab===5&&<>
+   <HybridAgents lang={lang} context={{problem,journal}} record={record} comparison={null} answers={agentAnswers} onAnswers={AA} onDraft={D} onNavigate={T} onArchive={archiveAgents} canArchive={writable&&!!record&&record.projectId===project} busy={busy}/>
+   <section className="o2panel"><h2>{L('Local numerical VALIDATOR','مدقق النتائج العددي المحلي')}</h2><p>{L('VALIDATOR is a deterministic local gate, not a fifth external AI agent. It alone controls whether the manuscript gate opens.','VALIDATOR بوابة حسابية محلية وليس وكيلاً خامساً خارجياً. وهو الذي يتحكم وحده في فتح بوابة المقال.')}</p>{!validator?<p>{L('Run a numerical experiment before requesting evidence-based agent analysis.','شغّل تجربة عددية قبل طلب تحليل الوكلاء المبني على الأدلة.')}</p>:<article className={'agent-card '+validator.status.toLowerCase()}><h3>VALIDATOR · {c.validationScore}/100</h3><strong>{validator.status}</strong><p>{validator.summary}</p><ul>{validator.evidence.map(x=><li key={x}>{x}</li>)}</ul></article>}</section>
+  </>}
  </div>;
 }
