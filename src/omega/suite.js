@@ -1,5 +1,5 @@
-import {simulate,campaign,optimizeMPC,robustnessSuite,replication,defaults} from './engine';
-export const SUITE_VERSION='4.0.0';
+import {VERSION,simulate,campaign,optimizeMPC,robustnessSuite,replication,defaults} from './engine';
+export const SUITE_VERSION='5.0.0';
 export function percentageImprovement(baseline,candidate){
  if(!Number.isFinite(baseline)||!Number.isFinite(candidate))return null;
  if(baseline===0)return candidate===0?0:null;
@@ -18,10 +18,10 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
  const optimized=simulate(search.parameters,'MPC','configured',seed);
  const robustness=robustnessSuite(search.parameters,'MPC');
  const pidRobustness=robustnessSuite(p,'PID');
- const repeat=replication(search.parameters,'MPC');
+ const repeat=replication(search.parameters,'MPC',seed);
  const fine=simulate(search.parameters,'MPC','configured',seed,2);
  const tol=Math.max(1e-4,.01*fine.metrics.rmse);
- const scenarioPass=robustness.every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
+ const scenarioPass=robustness.length===6&&pidRobustness.length===6&&[...pidRobustness,...robustness].every(x=>Number.isFinite(x.result.metrics.rmse)&&Number.isFinite(x.result.metrics.effort));
  const improvement={
   rmsePct:percentageImprovement(baseline.metrics.rmse,optimized.metrics.rmse),
   effortPct:percentageImprovement(baseline.metrics.effort,optimized.metrics.effort),
@@ -36,21 +36,19 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
   verdict:optimized.metrics.rmse<baseline.metrics.rmse&&optimizedObjective<baselineObjective?'IMPROVED':'DEGRADED'
  };
  const stepRefinement=Math.abs(optimized.metrics.rmse-fine.metrics.rmse)<=tol;
- const finiteMetrics=[baseline,initialMPC,optimized,...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite));
+ const finiteMetrics=[baseline,initialMPC,optimized,fine,...pidRobustness.map(x=>x.result),...robustness.map(x=>x.result)].every(x=>Object.values(x.metrics).every(Number.isFinite));
  const checks={
   deterministicRepeat:repeat.same,
   stepRefinement,
   robustnessComplete:scenarioPass,
-  finiteMetrics,
-  trackingBenefit:performance.trackingBenefit,
-  compositeBenefit:performance.compositeBenefit,
-  publicationEvidence:scenarioPass&&repeat.same&&stepRefinement&&finiteMetrics&&performance.trackingBenefit&&performance.compositeBenefit
+  finiteMetrics
  };
  const validation=evaluateValidation(checks);
  const validationScore=validation.score;
  const validationStatus=validation.status;
  const sensitivity=robustness.filter(x=>x.name.startsWith('parameter uncertainty')).map((x,i)=>({massFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),dragFactor:i===0?1+Math.min(.5,p.uncertaintyPct/100):1-Math.min(.5,p.uncertaintyPct/100),rmse:x.result.metrics.rmse}));
  const limitations=[
+  'The shared exploratory cost prices 50 N²s of applied squared-force integral as 0.01 m RMSE. This design preference is not a measured energy conversion. Report the two components separately.',
   '3D translational UAV research model only; no attitude, rotor, motor electromagnetic or real-flight model.',
   'Crosswind is represented as an external equivalent force unless the user supplies an aerodynamic conversion model.',
   'The predictive controller solves a finite-horizon quadratic tracking problem with projected box-constrained commands; it is not a nonlinear 6-DOF MPC.',
@@ -58,7 +56,7 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
   'Novelty and literature claims require verified primary sources and human scientific review.'
  ];
  return {
-  version:SUITE_VERSION,parameters:p,baseline:[baseline,initialMPC],optimized,history:search.history,
+  version:SUITE_VERSION,engine:VERSION,model:'translational-3d-v2',seedManifest:{tuning:seed,repeat:seed,configured:seed,robustness:robustness.map(x=>({scenario:x.name,seed:x.result.parameters.seed,disturbance:x.result.parameters.disturbanceSeed})),disturbance:optimized.parameters.disturbanceSeed},evidenceStatus:'PENDING_EXTERNAL_REVIEW',parameters:p,baseline:[baseline,initialMPC],optimized,history:search.history,
   robustness,pidRobustness,checks,validationScore,validationStatus,improvement,performance,
   alternateRMSE:repeat.rmse,fineRMSE:fine.metrics.rmse,sensitivity,limitations,
   next:[{kind:'challenge',description:'Increase repeated-run and uncertainty budgets before publication-grade claims'},{kind:'extend',description:'Add validated aerodynamics or 6-DOF attitude dynamics only as a separate supported model'}]
@@ -66,15 +64,16 @@ export function researchCycle(p,{rounds=2,budget=8,seed=42}={}){
 }
 export function agentPipeline(record){
  const c=record.cycle,p=c.parameters;
- const atlas={name:'ATLAS',status:'PASS',summary:'Problem bounded to a 3D translational UAV research model with explicit disturbance, controller and measurable KPIs.',evidence:['Research problem','Model scope','RMSE','IAE','ISE','control effort']};
- const orion={name:'ORION',status:'PASS',summary:'Plant, disturbance and finite-horizon predictive-control parameters are frozen and optimized with deterministic seeded search.',evidence:['m='+p.mass,'drag='+p.drag,'lag='+p.lag,'Np='+p.mpcNp,'Qp='+p.mpcQpos,'Qv='+p.mpcQvel,'R='+p.mpcR]};
- const vectra={name:'VECTRA',status:c.robustness.length>=6?'PASS':'FAIL',summary:'PID baseline and optimized MPC are evaluated under identical nominal, disturbance, noise and parameter-uncertainty scenarios.',evidence:c.robustness.map(x=>x.name)};
- const validator={name:'VALIDATOR',status:c.validationStatus,summary:'Independent numerical gates check deterministic repeatability, plant-integration refinement at fixed controller sampling, finite metrics and robustness coverage.',evidence:Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL'))};
- const hermes={name:'HERMES',status:c.validationStatus==='PASS'?'READY':'LOCKED',summary:c.validationStatus==='PASS'?'Structured manuscript generation unlocked; all claims must remain linked to computed evidence.':'Publication generation locked until validator passes.',evidence:['No fabricated references','No real-flight claim','Human review required']};
+ const atlas={name:'ATLAS',status:'NEEDS_SOURCES',summary:'Problem bounded to a 3D translational UAV research model with explicit disturbance, controller and measurable KPIs.',evidence:['Research problem','Model scope','RMSE','IAE','ISE','control effort']};
+ const orion={name:'ORION',status:'NEEDS_REVIEW',summary:'Plant, disturbance and finite-horizon predictive-control parameters are frozen and optimized with deterministic seeded search.',evidence:['m='+p.mass,'drag='+p.drag,'lag='+p.lag,'Np='+p.mpcNp,'Qp='+p.mpcQpos,'Qv='+p.mpcQvel,'R='+p.mpcR]};
+ const vectra={name:'VECTRA',status:c.checks.finiteMetrics&&c.checks.robustnessComplete?'COMPUTED':'INCOMPLETE',summary:'PID baseline and optimized MPC are evaluated under identical nominal, disturbance, noise and parameter-uncertainty scenarios.',evidence:c.robustness.map(x=>x.name)};
+ const validator={name:'VALIDATOR',status:c.validationStatus,summary:'Internal numerical checks check deterministic repeatability, plant-integration refinement at fixed controller sampling, finite metrics and robustness coverage.',evidence:Object.entries(c.checks).map(([k,v])=>k+': '+(v?'PASS':'FAIL'))};
+ const hermes={name:'HERMES',status:c.validationStatus==='PASS'?'DRAFT':'LOCKED',summary:c.validationStatus==='PASS'?'Structured manuscript generation unlocked; all claims must remain linked to computed evidence.':'Publication generation locked until validator passes.',evidence:['No fabricated references','No real-flight claim','Human review required']};
  return [atlas,orion,vectra,validator,hermes];
 }
 export function draftReport(record){
  const {title,problem,journal,cycle:c}=record,b=c.baseline[0],m=c.optimized;
+ const pct=v=>Number.isFinite(v)?v.toFixed(2):'undefined';
  const scenarios=c.robustness.map(x=>x.name+': RMSE '+x.result.metrics.rmse.toFixed(6)+' m; effort '+x.result.metrics.effort.toFixed(4)+' N²s');
  return ['# '+title,'Target journal: '+journal+' (official template not verified)',
  '## Abstract',
@@ -90,7 +89,7 @@ export function draftReport(record){
  '## 4. Results',
  'PID baseline: RMSE '+b.metrics.rmse.toFixed(6)+' m; effort '+b.metrics.effort.toFixed(4)+' N²s.',
  'Optimized MPC: RMSE '+m.metrics.rmse.toFixed(6)+' m; effort '+m.metrics.effort.toFixed(4)+' N²s.',
- 'RMSE change relative to PID: '+c.improvement.rmsePct.toFixed(2)+'% ('+(c.improvement.rmsePct>0?'IMPROVEMENT':'DEGRADATION')+'). Control-effort change relative to PID: '+c.improvement.effortPct.toFixed(2)+'%.',
+ 'RMSE change relative to PID: '+pct(c.improvement.rmsePct)+'% ('+(c.improvement.rmsePct==null?'UNDEFINED':c.improvement.rmsePct===0?'UNCHANGED':c.improvement.rmsePct>0?'IMPROVEMENT':'DEGRADATION')+'). Control-effort change relative to PID: '+pct(c.improvement.effortPct)+'%.',
  'Composite objective: PID '+c.performance.baselineObjective.toFixed(6)+' vs optimized MPC '+c.performance.optimizedObjective.toFixed(6)+' — '+c.performance.verdict+'.',
  ...scenarios,
  '## 5. Validation','Step-refinement holds the MPC sampling interval and prediction horizon fixed while halving only the plant integration step.',
@@ -98,6 +97,6 @@ export function draftReport(record){
  'Validation status: '+c.validationStatus+' ('+c.validationScore+'/100).',
  '## 6. Limitations',...c.limitations,
  '## 7. Conclusion',
- c.validationStatus==='PASS'?'The configured numerical evidence passed the internal validation and performance gates and is ready for human scientific review, not automatic journal submission.':'The manuscript remains a draft because one or more validation gates failed.',
+ c.validationStatus==='PASS'?'The configured numerical evidence passed the internal numerical checks and is ready for human scientific review, not automatic journal submission.':'The manuscript remains a draft because one or more validation gates failed.',
  '## References','No verified references attached. Retrieve and inspect primary literature before submission.'].join('\n\n');
 }

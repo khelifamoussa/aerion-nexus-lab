@@ -1,4 +1,4 @@
-export const VERSION='omega-3.0.0';
+export const VERSION='omega-5.0.0';
 export const defaults={
  mass:2.4,drag:.18,lag:.12,horizon:20,dt:.02,kp:5.5,kd:3.9,ki:.35,trajectory:'circle',
  disturbanceType:'gust',disturbanceAmplitude:4,disturbanceDirection:0,noiseSigma:.02,forceLimit:30,
@@ -15,8 +15,9 @@ export function reference(t,type){
  if(type==='figure8')return [[Math.sin(w*t),.5*Math.sin(2*w*t),1],[w*Math.cos(w*t),w*Math.cos(2*w*t),0],[-w*w*Math.sin(w*t),-2*w*w*Math.sin(2*w*t),0]];
  return [[Math.cos(w*t),Math.sin(w*t),1],[-w*Math.sin(w*t),w*Math.cos(w*t),0],[-w*w*Math.cos(w*t),-w*w*Math.sin(w*t),0]];
 }
-function hashNoise(seed,i,j){
- let x=(seed+374761393*i+668265263*j)>>>0;x=Math.imul(x^(x>>>13),1274126177);x^=x>>>16;return (x/4294967295)*2-1;
+// Discrete uniform samples centred at zero, with variance approximately one.
+export function hashNoise(seed,i,j){
+ let x=(seed+374761393*i+668265263*j)>>>0;x=Math.imul(x^(x>>>13),1274126177);x^=x>>>16;return (((x>>>0)+.5)/4294967296-.5)*Math.sqrt(12);
 }
 export function disturbanceVector(p,t,i){
  const a=Math.max(0,Number(p.disturbanceAmplitude)||0),type=p.disturbanceType||'none',dir=(Number(p.disturbanceDirection)||0)*Math.PI/180;
@@ -25,7 +26,7 @@ export function disturbanceVector(p,t,i){
  else if(type==='step')mag=t>=p.horizon*.25?a:0;
  else if(type==='sinusoidal')mag=a*Math.sin(.8*t);
  else if(type==='gust')mag=a*(.65*Math.sin(.7*t)+.25*Math.sin(2.1*t)+.1*Math.sin(4.7*t));
- else if(type==='random')mag=a*hashNoise(991,i,0);
+ else if(type==='random')mag=a*hashNoise(p.disturbanceSeed??0,i,0)/Math.sqrt(3);
  return [mag*Math.cos(dir),mag*Math.sin(dir),0];
 }
 function validate(p,method){
@@ -55,12 +56,13 @@ function predictiveControl1D(state,t,p,axis){
  }
  return U[0];
 }
-export function simulate(p,method,scenario='configured',seed=42,integrationSubsteps=1){
+export function simulate(p,method,scenario='configured',seed=42,integrationSubsteps=1,nominal=p){
  validate(p,method);
  if(!Number.isInteger(integrationSubsteps)||integrationSubsteps<1||integrationSubsteps>8)throw Error('Invalid integrationSubsteps');
  const n=Math.ceil(p.horizon/p.dt),h=p.horizon/n;
- const q={...p,dt:h};
- let s=Array(12).fill(0),rows=[],sq=0,abs=0,ise=0,effort=0,max=0,peakForce=0;
+ const q={...p,dt:h,seed,disturbanceSeed:(seed^0x705c31)>>>0};
+ const model={...nominal,dt:h},integral=[0,0,0],estimatedForce=[0,0,0];
+ let s=Array(9).fill(0),rows=[],sq=0,abs=0,ise=0,effort=0,max=0,peakForce=0;
  const controlAt=(state,t,i)=>{
   const [r,rv,ra]=reference(t,q.trajectory),u=Array(3).fill(0);
   for(let j=0;j<3;j++){
@@ -68,23 +70,24 @@ export function simulate(p,method,scenario='configured',seed=42,integrationSubst
    const nv=scenario==='noise'?q.noiseSigma*.5*hashNoise(seed+17,i,j):0;
    const ep=r[j]-(state[j]+np),ev=rv[j]-(state[j+3]+nv);
    let cmd;
-   if(method==='PD')cmd=q.kp*ep+q.kd*ev;
-   else if(method==='PID')cmd=q.kp*ep+q.kd*ev+q.ki*state[j+9];
-   else if(method==='PID-FF')cmd=q.kp*ep+q.kd*ev+q.ki*state[j+9]+q.mass*ra[j]+q.drag*rv[j];
-   else cmd=predictiveControl1D([state[j]+np,state[j+3]+nv,state[j+6]],t,q,j);
-   u[j]=clamp(cmd,-q.forceLimit,q.forceLimit);
+   if(method==='PD')cmd=model.kp*ep+model.kd*ev;
+   else if(method==='PID')cmd=model.kp*ep+model.kd*ev+model.ki*integral[j];
+   else if(method==='PID-FF')cmd=model.kp*ep+model.kd*ev+model.ki*integral[j]+model.mass*ra[j]+model.drag*rv[j];
+   else cmd=predictiveControl1D([state[j]+np,state[j+3]+nv,estimatedForce[j]],t,model,j);
+   u[j]=clamp(cmd,-model.forceLimit,model.forceLimit);
+   integral[j]=clamp(integral[j]+h*ep,-20,20);
+   estimatedForce[j]+=(u[j]-estimatedForce[j])*(-Math.expm1(-h/model.lag));
   }
   return u;
  };
  const plantDerivative=(state,t,i,u)=>{
-  const [r]=reference(t,q.trajectory);
   const dist=scenario==='nominal'?[0,0,0]:disturbanceVector(q,t,i);
-  const d=Array(12).fill(0);
+  const d=Array(9).fill(0);
   for(let j=0;j<3;j++){
    d[j]=state[j+3];
    d[j+3]=(state[j+6]+dist[j]-q.drag*state[j+3])/q.mass;
    d[j+6]=(u[j]-state[j+6])/q.lag;
-   d[j+9]=r[j]-state[j];
+
   }
   return d;
  };
@@ -103,7 +106,6 @@ export function simulate(p,method,scenario='configured',seed=42,integrationSubst
    const c=plantDerivative(plus(s,b,hs/2),ts+hs/2,i,u);
    const d=plantDerivative(plus(s,c,hs),ts+hs,i,u);
    s=s.map((v,j)=>v+hs*(a[j]+2*b[j]+2*c[j]+d[j])/6);
-   s[9]=clamp(s[9],-20,20);s[10]=clamp(s[10],-20,20);s[11]=clamp(s[11],-20,20);
    if(!s.every(Number.isFinite)||Math.max(...s.map(Math.abs))>1e8)throw Error('Numerical divergence');
   }
  }
@@ -126,7 +128,7 @@ export function optimizeMPC(p,{rounds=2,budget=8,seed=42}={}){
     mpcR:clamp(current.mpcR*(.55+.9*rand()),.01,1),
     mpcNp:Math.round(clamp(current.mpcNp+(rand()-.5)*10,5,40))
    };
-   try{const sim=simulate(q,'MPC','configured',seed+r);const objective=sim.metrics.rmse+.0002*sim.metrics.effort;candidates.push({parameters:q,rmse:sim.metrics.rmse,effort:sim.metrics.effort,objective})}
+   try{const sim=simulate(q,'MPC','configured',seed);const objective=sim.metrics.rmse+.0002*sim.metrics.effort;candidates.push({parameters:q,rmse:sim.metrics.rmse,effort:sim.metrics.effort,objective})}
    catch(e){candidates.push({parameters:q,error:e.message,objective:Infinity})}
   }
   candidates.sort((a,b)=>a.objective-b.objective);const best=candidates.find(x=>Number.isFinite(x.objective));if(!best)throw Error('All MPC candidates failed');
@@ -144,6 +146,6 @@ export function robustnessSuite(p,method='MPC'){
   {name:'parameter uncertainty +',p:{...p,mass:p.mass*(1+u),drag:p.drag*(1+u),lag:p.lag*(1+u)},scenario:'configured'},
   {name:'parameter uncertainty -',p:{...p,mass:p.mass*(1-u),drag:Math.max(0,p.drag*(1-u)),lag:Math.max(.02,p.lag*(1-u))},scenario:'configured'}
  ];
- return cases.map((c,i)=>({...c,result:simulate(c.p,method,c.scenario,100+i)}));
+ return cases.map((c,i)=>({...c,result:simulate(c.p,method,c.scenario,100+i,1,p)}));
 }
-export function replication(p,method){const r=simulate(p,method,'configured',42),again=simulate(p,method,'configured',42);return {same:JSON.stringify(r)===JSON.stringify(again),method:'deterministic repeat; not independent external validation',rmse:r.metrics.rmse};}
+export function replication(p,method,seed=42){const r=simulate(p,method,'configured',seed),again=simulate(p,method,'configured',seed);return {same:JSON.stringify(r)===JSON.stringify(again),method:'deterministic repeat; not independent external validation',rmse:r.metrics.rmse};}

@@ -1,9 +1,9 @@
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 export const colors=['#174eaa','#007d73','#773ca8','#a95c00','#bd344a','#166b93','#596579','#764c27','#111111'];
-const colorFor=(name,i)=>({Reference:'#111111',PD:'#174eaa',PID:'#007d73','PID-FF':'#773ca8','Initial optimized PID':'#a95c00','Random Search':'#bd344a',PSO:'#166b93',DE:'#596579',GA:'#764c27'}[name.replace(/-PID$/,'')]||colors[i%colors.length]);
+const colorFor=(name,i)=>({Reference:'#111111',PD:'#174eaa',PID:'#007d73','PID-FF':'#773ca8','Optimized MPC':'#a95c00','Random Search':'#bd344a',PSO:'#166b93',DE:'#596579',GA:'#764c27'}[name.replace(/-PID$/,'')]||colors[i%colors.length]);
 export function publicationFigures(record,comparison){
  if(!record)return [];const c=record.cycle;
- const traces=[...c.baseline.map(x=>({...x,name:x.method})),{...c.optimized,name:'Initial optimized PID'},...(comparison?.groups||[]).map(g=>({...g.trace,name:g.algorithm+'-PID'}))];
+ const traces=[...c.baseline.map(x=>({...x,name:x.method})),{...c.optimized,name:'Optimized '+c.optimized.method},...(comparison?.groups||[]).map(g=>({...g.trace,name:g.algorithm+'-PID'}))];
  const out=[],sample=rows=>rows.filter((_,i)=>i%Math.max(1,Math.ceil(rows.length/1500))===0||i===rows.length-1);
  const add=(title,xlabel,ylabel,series,note='Computed nominal simulation; no physical flight validation.')=>{if(series.length&&series.every(s=>s.points.length&&s.points.every(p=>p.every(Number.isFinite))))out.push({id:'F'+(out.length+1),title,xlabel,ylabel,series:series.map((s,i)=>({...s,color:colorFor(s.name,i)})),note})};
  const time=(fn,ref)=>[...(ref?[{name:'Reference',points:sample(traces[0].rows).map(r=>[r.t,ref(r)])}]:[]),...traces.map(t=>({name:t.name,points:sample(t.rows).map(r=>[r.t,fn(r)])}))];
@@ -13,7 +13,7 @@ export function publicationFigures(record,comparison){
  for(const [a,b] of [[0,1],[0,2],[1,2]])add('Trajectory projection '+'XYZ'[a]+'XYZ'[b],'XYZ'[a]+' (m)','XYZ'[b]+' (m)',[{name:'Reference',points:sample(traces[0].rows).map(r=>[r.r[a],r.r[b]])},...traces.map(t=>({name:t.name,points:sample(t.rows).map(r=>[r.x[a],r.x[b]])}))]);
  add('Accuracy–effort trade-off','Applied-force effort (N² s)','RMSE (m)',traces.map(t=>({name:t.name,points:[[t.metrics.effort,t.metrics.rmse]]})),'Observed solutions, not a complete Pareto front.');
  for(const [key,title,unit] of [['rmse','Nominal RMSE','m'],['max','Maximum tracking error','m'],['effort','Applied-force effort','N² s']])add(title,'Controller index',unit,traces.map((t,i)=>({name:t.name,points:[[i+1,t.metrics[key]]]})));
- if(c.sensitivity?.length)add('Mass and drag sensitivity','Mass factor','RMSE (m)',[...new Set(c.sensitivity.map(r=>r.dragFactor))].map(d=>({name:'Drag × '+d,points:c.sensitivity.filter(r=>r.dragFactor===d&&Number.isFinite(r.rmse)).map(r=>[r.massFactor,r.rmse]).sort((a,b)=>a[0]-b[0])})),'Initial optimized PID only; not a robust-stability proof.');
+ if(c.sensitivity?.length)add('Joint parameter sensitivity','Mass factor','RMSE (m)',[...new Set(c.sensitivity.map(r=>r.dragFactor))].map(d=>({name:'Drag × '+d,points:c.sensitivity.filter(r=>r.dragFactor===d&&Number.isFinite(r.rmse)).map(r=>[r.massFactor,r.rmse]).sort((a,b)=>a[0]-b[0])})),'Optimized '+c.optimized.method+' only. Mass, drag and lag vary jointly. No robust-stability proof.');
  add('Baseline integration refinement','Controller index','Absolute RMSE difference (m)',c.baseline.filter(t=>Number.isFinite(t.check?.delta)).map((t,i)=>({name:t.method,points:[[i+1,t.check.delta]]})));
  if(comparison){const g=comparison.groups;add('Mean best-so-far convergence','Objective evaluations','Objective J',g.map(t=>({name:t.algorithm,points:t.runs[0].history.map((h,i)=>[h.evaluation,t.runs.reduce((s,r)=>s+r.history[i].best,0)/t.runs.length])})));
  add('Final objective by seed','Seed','Objective J',g.map(t=>({name:t.algorithm,points:t.runs.map(r=>[r.seed,r.best.objective])})));
