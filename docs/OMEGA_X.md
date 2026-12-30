@@ -1,0 +1,5 @@
+# OMEGA X preview
+The authenticated shell opens the new lab and preserves the previous interface. Use the header to switch back. The public demo includes the original point-mass engine. Unpublished methods, study material, tokens, personal records and benchmark data are excluded from this repository.
+The parent handles only same-origin messages from the mounted lab frame. The existing Supabase session invokes omega_x_v1(payload) for feed, ask or control. The server checks director membership. A simulated login cannot access the private project. Browser session drafts are transient and should be exported before exit.
+Level five means scheduled, cooperative research by four sequential roles on a single mission. It requires the existing private research task. GitHub Pages alone cannot process research jobs. Unavailable services must not be displayed as active. No GitHub workflow, production route or login policy has been replaced.
+A draft needs 10–25 unique, cited and individually reviewed journal references. Crossref provides metadata only. A human must confirm the underlying claim, institution, status and relevance. There is no automated submission.

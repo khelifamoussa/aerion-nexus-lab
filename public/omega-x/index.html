@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#060e19"><title>AERION NEXUS • OMEGA X</title><link rel="stylesheet" href="./lab.css"></head>
+<body><header><div class="brand" dir="ltr"><svg viewBox="0 0 64 54" width="43"><path fill="#55f7ea" d="M30 1 1 51 27 40 32 30 16 38 33 9Z"/><path fill="#2094ff" d="M34 7 63 51 35 42 29 50 38 29 47 35Z"/></svg><div><b>AERION <i>NEXUS</i></b><small>OMEGA X &nbsp; / &nbsp; RESEARCH LAB</small></div></div>
+<div class="flex user"><button id="menu" data-nav="menu" aria-label="القائمة"></button><span id="connection">فحص الاتصال</span><span class="divider"></span><button data-nav="notices" title="التنبيهات" aria-label="التنبيهات"></button><button data-nav="theme" aria-label="تغيير المظهر" title="تغيير المظهر"></button><button class="director" data-nav="director"><b>Ω</b><span>مستخدم المخبر<small>حساب المخبر</small></span></button></div></header>
+<aside id="sidebar"></aside>
+<main>
+<section class="intro"><div><div class="overline">AERION &nbsp; / &nbsp; OPERATIONS</div><h1>مركز القيادة العلمية</h1></div><button class="tier" data-nav="cloud"><span>V</span> المستوى الخامس <i>·</i> البحث السحابي</button></section>
+<form id="mission"><span class="command-mark">⌘</span><input maxlength="5000" required minlength="2" id="prompt" aria-label="أمر البحث" placeholder="ما المشكلة العلمية التي تريد أن نحلّها اليوم؟"><button type="button" data-nav="examples" title="أوامر مقترحة" aria-label="أوامر مقترحة"></button><button class="primary" id="send">إطلاق البحث</button></form>
+<div id="receipt" role="status"></div>
+<div class="layout"><section class="panel stage" id="scene"><div class="panelhead"><div><span class="overline">SIMULATOR &nbsp;/&nbsp; Q–01</span><h2>نموذج الطيران</h2></div><div class="flex"><button data-nav="model" class="square" title="إعداد المحاكاة"></button><button data-nav="full" class="square" title="عرض غامر"></button></div></div>
+<canvas id="drone" aria-label="نموذج درون ثلاثي الأبعاد، اسحب للتدوير"></canvas>
+<div class="apparatus"><button data-nav="zoomIn" title="تكبير">+</button><button data-nav="zoomOut" title="تصغير">−</button><button data-nav="reset" title="إعادة المنظور">⟲</button></div>
+<div class="sceneLabel"><span>نموذج توضيحي</span> <b>QUADROTOR</b></div>
+<div class="partline"><div id="parts"></div><div id="partText"></div></div>
+</section>
+<section class="panel agents"><div class="panelhead"><div><span class="overline">SCIENTIFIC TEAM</span><h2>الوكلاء الأربعة</h2></div><button class="square" data-nav="round" title="غرفة الاجتماع"></button></div>
+<div id="agents"></div><button class="meeting" data-nav="round">اجتماع علمي جماعي</button></section></div>
+<div class="layout lower"><section class="panel chart"><div class="panelhead"><div><span class="overline">TRAJECTORY ERROR &nbsp; / &nbsp; m</span><h2>خطأ تتبّع المسار</h2></div><button data-nav="analytics">تحليل النتائج</button></div><div id="metrics"></div><canvas id="graph" aria-label="خطأ التتبع مقابل الزمن"></canvas><div class="flex media"><button id="play" title="تشغيل">▶</button><input type="range" id="time" min="0" value="0" aria-label="الزمن"><output id="read" dir="ltr"></output><button data-nav="csv">CSV</button></div><small>محاكاة محلية لموضع الدرون بثلاثة محاور، منفصلة عن دراسة المخطوط الخاص.</small></section>
+<section class="panel activity"><div class="panelhead"><div><span class="overline">LAB JOURNAL</span><h2>آخر المستجدات</h2></div><button data-nav="memory">الكل</button></div><div id="activity"></div></section></div>
+<footer>جامعة قاصدي مرباح ورقلة &nbsp; · &nbsp; كلية العلوم التطبيقية &nbsp; · &nbsp; قسم الهندسة الكهربائية</footer>
+</main>
+<dialog id="drawer"><div class="panelhead"><h2 id="heading"></h2><button id="close" aria-label="إغلاق">×</button></div><div id="content"></div></dialog>
+<div id="toast" role="status"></div><script type="module" src="./lab.js"></script></body></html>
